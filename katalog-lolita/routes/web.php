@@ -11,6 +11,8 @@ use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\RentalController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SettingController;
+use App\Http\Controllers\CartController;
+
 
 /*
 |--------------------------------------------------------------------------
@@ -137,3 +139,13 @@ Route::middleware(['auth'])->prefix('panel')->name('panel.')->group(function () 
     Route::put('settings/account', [SettingController::class, 'updateAccount'])->name('settings.account.update');
 
 });
+
+// =========================================================================
+// 4. untuk keranjang
+// =========================================================================
+Route::get('/keranjang', [CartController::class, 'index'])->name('cart.index');
+Route::post('/keranjang/tambah/{product}', [CartController::class, 'add'])->name('cart.add');
+Route::patch('/keranjang/update/{key}', [CartController::class, 'update'])->name('cart.update');
+Route::delete('/keranjang/hapus/{key}', [CartController::class, 'remove'])->name('cart.remove');
+Route::delete('/keranjang/kosongkan', [CartController::class, 'clear'])->name('cart.clear');
+Route::post('/keranjang/checkout-wa', [CartController::class, 'checkoutWhatsapp'])->name('cart.checkout.wa');
