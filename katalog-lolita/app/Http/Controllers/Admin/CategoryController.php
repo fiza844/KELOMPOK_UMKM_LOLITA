@@ -3,27 +3,26 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Models\Category;
-use Illuminate\Support\Str;
+use Illuminate\Http\Request;
 
 class CategoryController extends Controller
 {
     public function index()
     {
         $categories = Category::withCount('products')->orderBy('nama_kategori')->get();
+
         return view('admin.categories.index', compact('categories'));
     }
 
     public function store(Request $request)
     {
-        $request->validate([
-            'nama_kategori' => 'required|string|max:100|unique:categories,nama_kategori'
+        $validated = $request->validate([
+            'nama_kategori' => 'required|string|max:100|unique:categories,nama_kategori',
         ]);
 
         Category::create([
-            'nama_kategori' => $request->nama_kategori,
-            'slug' => Str::slug($request->nama_kategori),
+            'nama_kategori' => $validated['nama_kategori'],
         ]);
 
         return back()->with('success', 'Kategori baru berhasil ditambahkan.');
@@ -31,13 +30,12 @@ class CategoryController extends Controller
 
     public function update(Request $request, Category $category)
     {
-        $request->validate([
-            'nama_kategori' => 'required|string|max:100|unique:categories,nama_kategori,' . $category->id
+        $validated = $request->validate([
+            'nama_kategori' => 'required|string|max:100|unique:categories,nama_kategori,' . $category->id,
         ]);
 
         $category->update([
-            'nama_kategori' => $request->nama_kategori,
-            'slug' => Str::slug($request->nama_kategori),
+            'nama_kategori' => $validated['nama_kategori'],
         ]);
 
         return back()->with('success', 'Kategori berhasil diperbarui.');

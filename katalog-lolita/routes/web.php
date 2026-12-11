@@ -1,18 +1,19 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Http\Request;
-use App\Models\Product;
-use App\Models\Category;
-use App\Http\Controllers\CatalogController;
-use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\RentalController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SettingController;
+use App\Http\Controllers\Admin\StaffAccountController;
 use App\Http\Controllers\CartController;
-
+use App\Http\Controllers\CatalogController;
+use App\Models\Category;
+use App\Models\Product;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
@@ -28,8 +29,9 @@ Route::get('/busana/{product}', [CatalogController::class, 'show'])->name('catal
 
 // Halaman Etalase Publik Alternatif (Opsional)
 Route::get('/etalase-publik', function () {
-    $products = Product::with('category')->get();
+    $products = Product::with('category')->latest()->get();
     $categories = Category::all();
+
     return view('catalog.index', compact('products', 'categories'));
 })->name('etalase.publik');
 
@@ -38,7 +40,14 @@ Route::get('/etalase-publik', function () {
 // 2. RUTE AUTENTIKASI MANDIRI (Login, CAPTCHA, Forgot Password, & Logout)
 // =========================================================================
 Route::get('/login', function () {
-    // Generate teks CAPTCHA dinamis untuk form login
+    if (session('lockout_time') && session('lockout_time') <= time()) {
+        session()->forget(['lockout_time', 'captcha_attempts']);
+    }
+
+    if (session('lockout_time') && session('lockout_time') > time()) {
+        return view('auth.login');
+    }
+
     $captchaText = strtoupper(substr(md5(mt_rand()), 0, 6));
     session(['captcha_string' => $captchaText]);
 
@@ -46,50 +55,59 @@ Route::get('/login', function () {
 })->name('login');
 
 Route::post('/login', function (Request $request) {
-    // Cek apakah akun sedang dalam masa blokir 15 menit
-    if (session('lockout_time') && session('lockout_time') > time()) {
-        return back()->withInput();
+    if (session('lockout_time') && session('lockout_time') <= time()) {
+        session()->forget(['lockout_time', 'captcha_attempts']);
     }
 
-    // 1. Validasi input form
+    if (session('lockout_time') && session('lockout_time') > time()) {
+        return back()->withInput($request->only('email'));
+    }
+
     $request->validate([
         'email' => 'required|email',
         'password' => 'required',
-        'captcha' => 'required'
+        'captcha' => 'required|string',
     ]);
 
-    // 2. Validasi CAPTCHA & hitung percobaan gagal (maksimal 3x)
-    if (strcasecmp($request->captcha, session('captcha_string')) !== 0) {
+    $sessionCaptcha = session('captcha_string');
+    if (! $sessionCaptcha || strcasecmp(trim($request->captcha), $sessionCaptcha) !== 0) {
         $attempts = session('captcha_attempts', 0) + 1;
-        session(['captcha_attempts' => $attempts]);
 
         if ($attempts >= 3) {
             session([
-                'lockout_time' => time() + 900, // Blokir 15 menit (900 detik)
-                'captcha_attempts' => 0
+                'lockout_time' => time() + 900,
+                'captcha_attempts' => 0,
             ]);
-            return back()->withInput();
+            session()->forget('captcha_string');
+
+            return back()->withInput($request->only('email'));
         }
 
+        $captchaText = strtoupper(substr(md5(mt_rand()), 0, 6));
+        session([
+            'captcha_attempts' => $attempts,
+            'captcha_string' => $captchaText,
+        ]);
+
         return back()->withErrors([
-            'captcha' => "Kode CAPTCHA salah! Percobaan gagal: {$attempts} dari 3."
-        ])->withInput();
+            'captcha' => "Kode CAPTCHA salah! Percobaan gagal: {$attempts} dari 3.",
+        ])->withInput($request->only('email'));
     }
 
-    // Reset counter CAPTCHA jika kode sudah benar
-    session()->forget(['captcha_attempts', 'lockout_time']);
-
-    // 3. Verifikasi Email & Password ke database
     $credentials = $request->only('email', 'password');
 
     if (Auth::attempt($credentials)) {
         $request->session()->regenerate();
+        session()->forget(['captcha_attempts', 'lockout_time', 'captcha_string']);
+
         return redirect()->intended(route('panel.dashboard'));
     }
 
+    session(['captcha_string' => strtoupper(substr(md5(mt_rand()), 0, 6))]);
+
     return back()->withErrors([
-        'email' => 'Email atau kata sandi yang Anda masukkan salah.'
-    ])->withInput();
+        'email' => 'Email atau kata sandi yang Anda masukkan salah.',
+    ])->withInput($request->only('email'));
 })->name('login.submit');
 
 Route::get('/forgot-password', function () {
@@ -100,36 +118,29 @@ Route::post('/logout', function (Request $request) {
     Auth::logout();
     $request->session()->invalidate();
     $request->session()->regenerateToken();
+
     return redirect('/');
 })->name('logout');
 
 
 // =========================================================================
-// 3. PANEL MANAJEMEN ADMIN (Dilindungi Middleware Auth & Prefix 'panel')
+// 3. PANEL MANAJEMEN OWNER & STAFF (Dilindungi Middleware 'auth')
 // =========================================================================
-Route::middleware(['auth'])->prefix('panel')->name('panel.')->group(function () {
+Route::middleware('auth')->prefix('panel')->name('panel.')->group(function () {
 
-    // Dashboard Utama Admin
-    Route::get('/dashboard', function () {
-        return view('admin.dashboard');
-    })->name('dashboard');
+    // Dashboard Tunggal (Controller memilih view owner/staff sesuai role)
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-    // Manajemen Produk / Kelola Katalog Admin (Mengarah ke ProductController)
+    // Manajemen Produk / Kelola Katalog
     Route::resource('products', ProductController::class);
     Route::get('products-availability', [ProductController::class, 'availability'])->name('products.availability');
 
-    // Manajemen Kategori Busana
-    Route::resource('categories', CategoryController::class);
-
-    // Manajemen Penyewaan
+    // Manajemen Penyewaan, Pengembalian & Riwayat
     Route::get('rentals', [RentalController::class, 'index'])->name('rentals.index');
     Route::post('rentals', [RentalController::class, 'store'])->name('rentals.store');
     Route::get('rentals-history', [RentalController::class, 'history'])->name('rentals.history');
     Route::get('rentals-returns', [RentalController::class, 'returns'])->name('rentals.returns');
-
-    // Laporan Butik (Analisis & Cetak)
-    Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
-    Route::get('reports/print', [ReportController::class, 'print'])->name('reports.print');
+    Route::patch('rentals/{rental}/return', [RentalController::class, 'processReturn'])->name('rentals.return.process');
 
     // Pengaturan Akun & Profil Pengguna
     Route::get('settings/profile', [SettingController::class, 'profile'])->name('settings.profile');
@@ -138,14 +149,45 @@ Route::middleware(['auth'])->prefix('panel')->name('panel.')->group(function () 
     Route::get('settings/account', [SettingController::class, 'account'])->name('settings.account');
     Route::put('settings/account', [SettingController::class, 'updateAccount'])->name('settings.account.update');
 
+    // Kelola Akun Staff (Khusus Owner, dicek di StaffAccountController)
+    Route::prefix('staff')->name('staff.')->group(function () {
+        Route::get('/', [StaffAccountController::class, 'index'])->name('index');
+        Route::post('/', [StaffAccountController::class, 'store'])->name('store');
+        Route::put('/{user}', [StaffAccountController::class, 'update'])
+            ->whereNumber('user')
+            ->name('update');
+        Route::delete('/{user}', [StaffAccountController::class, 'destroy'])
+            ->whereNumber('user')
+            ->name('destroy');
+    });
+
+    // Manajemen Kategori Busana
+    Route::resource('categories', CategoryController::class);
+
+    // Laporan Butik (Analisis & Cetak)
+    Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('reports/print', [ReportController::class, 'print'])->name('reports.print');
+
 });
 
+
 // =========================================================================
-// 4. untuk keranjang
+// 4. KERANJANG, CHECKOUT WHATSAPP & FORM PENYEWAAN PUBLIK (Tanpa Login)
 // =========================================================================
-Route::get('/keranjang', [CartController::class, 'index'])->name('cart.index');
-Route::post('/keranjang/tambah/{product}', [CartController::class, 'add'])->name('cart.add');
-Route::patch('/keranjang/update/{key}', [CartController::class, 'update'])->name('cart.update');
-Route::delete('/keranjang/hapus/{key}', [CartController::class, 'remove'])->name('cart.remove');
-Route::delete('/keranjang/kosongkan', [CartController::class, 'clear'])->name('cart.clear');
-Route::post('/keranjang/checkout-wa', [CartController::class, 'checkoutWhatsapp'])->name('cart.checkout.wa');
+Route::prefix('keranjang')->name('cart.')->group(function () {
+    Route::get('/', [CartController::class, 'index'])->name('index');
+    Route::post('/tambah/{product}', [CartController::class, 'add'])
+        ->whereNumber('product')
+        ->name('add');
+    Route::patch('/update/{key}', [CartController::class, 'update'])
+        ->where('key', '[A-Za-z0-9_-]+')
+        ->name('update');
+    Route::delete('/hapus/{key}', [CartController::class, 'remove'])
+        ->where('key', '[A-Za-z0-9_-]+')
+        ->name('remove');
+    Route::delete('/kosongkan', [CartController::class, 'clear'])->name('clear');
+    Route::post('/checkout-wa', [CartController::class, 'checkoutWhatsapp'])->name('checkout.wa');
+});
+
+// Form Penyewaan dari Halaman Katalog (Publik, Tanpa Login)
+Route::post('/sewa', [CatalogController::class, 'storeRental'])->name('catalog.rental.store');

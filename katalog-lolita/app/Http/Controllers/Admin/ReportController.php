@@ -3,28 +3,34 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\Rental;
-use App\Models\Category;
 
 class ReportController extends Controller
 {
+    private function authorizeOwner(): void
+    {
+        $user = auth()->user();
+        $isOwner = $user && (
+            strtolower((string) ($user->role ?? '')) === 'owner'
+            || (method_exists($user, 'isOwner') && $user->isOwner())
+        );
+
+        if (! $isOwner) {
+            abort(403, 'Akses ditolak. Halaman ini khusus untuk Owner Butik.');
+        }
+    }
+
     /**
      * Menampilkan semua laporan butik secara terpusat dalam satu halaman.
      */
     public function index()
     {
-        // Pengecekan keamanan manual di dalam controller
-        $user = auth()->user();
-        $isOwner = $user && ($user->role === 'owner' || (method_exists($user, 'isOwner') && $user->isOwner()));
-        
-        if (!$isOwner) {
-            abort(403, 'Akses ditolak. Halaman ini khusus untuk Owner Butik.');
-        }
+        $this->authorizeOwner();
 
         $products = Product::with('category')->latest()->get();
-        $rentals = Rental::with('product', 'user')->latest()->get();
+        $rentals = Rental::with('product')->latest()->get();
         $categories = Category::withCount('products')->get();
 
         return view('admin.reports.index', compact('products', 'rentals', 'categories'));
@@ -35,16 +41,12 @@ class ReportController extends Controller
      */
     public function print()
     {
-        $user = auth()->user();
-        $isOwner = $user && ($user->role === 'owner' || (method_exists($user, 'isOwner') && $user->isOwner()));
-        
-        if (!$isOwner) {
-            abort(403, 'Akses ditolak. Halaman ini khusus untuk Owner Butik.');
-        }
+        $this->authorizeOwner();
 
         $products = Product::with('category')->latest()->get();
-        $rentals = Rental::with('product', 'user')->latest()->get();
-        
-        return view('admin.reports.print', compact('products', 'rentals'));
+        $rentals = Rental::with('product')->latest()->get();
+        $categories = Category::withCount('products')->get();
+
+        return view('admin.reports.print', compact('products', 'rentals', 'categories'));
     }
 }

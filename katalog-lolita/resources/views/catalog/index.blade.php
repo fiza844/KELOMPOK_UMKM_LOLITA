@@ -20,6 +20,7 @@
         $cartSession = session()->get('lolita_cart', []);
         $cartTotalQty = collect($cartSession)->sum('qty');
         $cartSubtotalAll = collect($cartSession)->sum('subtotal');
+        $allCategories = $categories ?? collect();
     @endphp
 
     <!-- ========================================================================= -->
@@ -54,22 +55,30 @@
                     </span>
                 </a>
 
-                <a href="{{ route('login') }}" class="bg-[#6B1D24] hover:bg-[#471015] text-[#FBF8F3] px-4 sm:px-5 py-2.5 rounded-2xl text-xs font-bold transition shadow-md border border-[#52151B] shrink-0">
-                    🔑 Masuk Panel
-                </a>
+                @auth
+                    <a href="{{ route('panel.dashboard') }}" class="bg-[#6B1D24] hover:bg-[#471015] text-[#FBF8F3] px-4 sm:px-5 py-2.5 rounded-2xl text-xs font-bold transition shadow-md border border-[#52151B] shrink-0">
+                        📊 Buka Panel
+                    </a>
+                @else
+                    <a href="{{ route('login') }}" class="bg-[#6B1D24] hover:bg-[#471015] text-[#FBF8F3] px-4 sm:px-5 py-2.5 rounded-2xl text-xs font-bold transition shadow-md border border-[#52151B] shrink-0">
+                        🔑 Masuk Panel
+                    </a>
+                @endauth
             </div>
         </div>
     </header>
 
-    <!-- Notifikasi Sukses / Error Keranjang -->
+    <!-- Notifikasi Sukses / Error Global -->
     @if(session('success') || session('error') || $errors->any())
         <div class="max-w-7xl mx-auto px-6 pt-6">
             @if(session('success'))
                 <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-5 py-3.5 rounded-2xl text-xs sm:text-sm font-semibold flex flex-wrap items-center justify-between gap-3 shadow-sm">
                     <span>✅ {{ session('success') }}</span>
-                    <a href="{{ route('cart.index') }}" class="underline font-bold text-[#6B1D24]">
-                        Lihat Keranjang ({{ $cartTotalQty }} item) &rarr;
-                    </a>
+                    @if($cartTotalQty > 0)
+                        <a href="{{ route('cart.index') }}" class="underline font-bold text-[#6B1D24]">
+                            Lihat Keranjang ({{ $cartTotalQty }} item) &rarr;
+                        </a>
+                    @endif
                 </div>
             @endif
 
@@ -112,9 +121,9 @@
                 <div class="pt-2 space-y-2.5">
                     <span class="block text-[11px] font-bold uppercase tracking-wider text-stone-500">Ikuti & Hubungi Kami:</span>
                     <div class="flex flex-wrap items-center gap-3">
-                        <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" class="px-4 py-2.5 rounded-xl bg-white border border-[#DEC9AC] hover:bg-[#6B1D24] hover:border-[#6B1D24] hover:text-white text-[#6B1D24] text-xs font-bold transition shadow-sm">Instagram</a>
+                        <a href="https://www.instagram.com/dwioctaviani84.do/?hl=en" target="_blank" rel="noopener noreferrer" class="px-4 py-2.5 rounded-xl bg-white border border-[#DEC9AC] hover:bg-[#6B1D24] hover:border-[#6B1D24] hover:text-white text-[#6B1D24] text-xs font-bold transition shadow-sm">Instagram</a>
                         <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" class="px-4 py-2.5 rounded-xl bg-white border border-[#DEC9AC] hover:bg-[#6B1D24] hover:border-[#6B1D24] hover:text-white text-[#6B1D24] text-xs font-bold transition shadow-sm">Facebook</a>
-                        <a href="https://tiktok.com" target="_blank" rel="noopener noreferrer" class="px-4 py-2.5 rounded-xl bg-white border border-[#DEC9AC] hover:bg-[#231F20] hover:border-[#231F20] hover:text-white text-[#231F20] text-xs font-bold transition shadow-sm">TikTok</a>
+                        <a href="https://www.tiktok.com/@lolita.wedding" target="_blank" rel="noopener noreferrer" class="px-4 py-2.5 rounded-xl bg-white border border-[#DEC9AC] hover:bg-[#231F20] hover:border-[#231F20] hover:text-white text-[#231F20] text-xs font-bold transition shadow-sm">TikTok</a>
                         <a href="https://wa.me/6281234567890" target="_blank" rel="noopener noreferrer" class="px-4 py-2.5 rounded-xl bg-[#6B1D24] hover:bg-[#471015] text-[#FBF8F3] text-xs font-bold transition shadow-sm">💬 WhatsApp Admin</a>
                     </div>
                 </div>
@@ -186,14 +195,14 @@
     </section>
 
     <!-- ========================================================================= -->
-    <!-- 3. KOLEKSI BUTIK (KATEGORI DINAMIS DARI DB + GESER KIRI & KANAN) -->
+    <!-- 3. KOLEKSI BUTIK (ARAHKAN KE KATEGORI MASING-MASING + PAGINATION) -->
     <!-- ========================================================================= -->
     <main id="koleksi" class="max-w-7xl mx-auto px-6 py-10 space-y-6">
 
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 border-b border-[#E8DEC8] pb-4">
             <div>
                 <h2 class="font-serif text-3xl font-bold text-[#6B1D24]">Koleksi Butik</h2>
-                <p class="text-xs text-stone-500 mt-1">Pilih beberapa koleksi ke keranjang lalu checkout sekaligus lewat WhatsApp.</p>
+                <p class="text-xs text-stone-500 mt-1">Pilih beberapa koleksi ke keranjang lalu checkout sekaligus lewat WhatsApp, atau ajukan penyewaan langsung di bawah.</p>
             </div>
 
             <a href="{{ route('cart.index') }}" class="inline-flex items-center gap-2 bg-white hover:bg-[#F3E5D0] text-[#6B1D24] border border-[#DEC9AC] px-4 py-2 rounded-xl text-xs font-bold transition shadow-sm">
@@ -204,7 +213,71 @@
             </a>
         </div>
 
-        <!-- Baris Kategori dari Database dengan Tombol Geser Kiri & Kanan -->
+        @php
+            $searchQuery = trim((string) request('q', ''));
+            $explicitCategoryId = request('category');
+            $isPaginator = $products instanceof \Illuminate\Contracts\Pagination\Paginator;
+            $sourceProducts = $isPaginator ? $products->getCollection() : ($products ?? collect());
+
+            $matchedProductsByKeyword = collect();
+            $resolvedCategoryId = $explicitCategoryId;
+
+            if ($searchQuery !== '') {
+                $lowerQ = strtolower($searchQuery);
+
+                $matchedProductsByKeyword = $sourceProducts->filter(function ($p) use ($lowerQ) {
+                    $prodName = strtolower($p->nama_busana ?? '');
+                    $descText = strtolower($p->deskripsi ?? '');
+                    $catName = strtolower(optional($p->category)->nama_kategori ?? '');
+
+                    return str_contains($prodName, $lowerQ)
+                        || str_contains($descText, $lowerQ)
+                        || str_contains($catName, $lowerQ);
+                })->values();
+
+                if (! $resolvedCategoryId) {
+                    $matchedCategory = $allCategories->first(function ($c) use ($lowerQ) {
+                        $catName = strtolower(trim((string) ($c->nama_kategori ?? '')));
+                        return $catName !== '' && (str_contains($catName, $lowerQ) || str_contains($lowerQ, $catName));
+                    });
+
+                    if ($matchedCategory) {
+                        $resolvedCategoryId = $matchedCategory->id;
+                    } elseif ($matchedProductsByKeyword->isNotEmpty()) {
+                        $resolvedCategoryId = $matchedProductsByKeyword->first()->category_id;
+                    }
+                }
+            }
+        @endphp
+
+        <!-- Bar Pencarian Nama Busana / Kategori (Tema Lolita Ende) -->
+        <div class="flex flex-wrap items-center gap-3">
+            <form action="{{ route('catalog.index') }}#koleksi" method="GET"
+                  class="flex items-center bg-white rounded-2xl border border-[#DEC9AC] overflow-hidden shadow-sm focus-within:border-[#6B1D24] w-full sm:w-96">
+                <input type="text"
+                       name="q"
+                       value="{{ $searchQuery }}"
+                       placeholder="Search nama busana atau kategori (cth: baju ende, kebaya)..."
+                       aria-label="Cari nama busana atau kategori"
+                       class="flex-1 min-w-0 px-4 py-2.5 bg-transparent text-xs sm:text-sm text-[#231F20] placeholder:text-stone-400 focus:outline-none">
+                <button type="submit"
+                        class="px-4 py-2.5 bg-[#FBF8F3] hover:bg-[#6B1D24] text-[#6B1D24] hover:text-[#FBF8F3] border-l border-[#DEC9AC] text-xs font-bold inline-flex items-center gap-1.5 transition shrink-0 cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
+                    </svg>
+                    <span>Cari</span>
+                </button>
+            </form>
+
+            @if($searchQuery !== '' || $explicitCategoryId)
+                <a href="{{ route('catalog.index') }}#koleksi"
+                   class="px-4 py-2.5 rounded-2xl bg-[#F3E5D0] hover:bg-[#E7D2B3] text-[#6B1D24] border border-[#DEC9AC] text-xs font-bold transition">
+                    &times; Tampilkan Semua
+                </a>
+            @endif
+        </div>
+
+        <!-- Baris Kategori dari Database (`categories`: id, nama_kategori) dengan Tombol Geser Kiri & Kanan -->
         <div class="flex items-center gap-2">
             <button type="button" onclick="scrollCategories(-260)" aria-label="Geser kategori ke kiri"
                     class="w-10 h-10 rounded-2xl bg-[#F3E5D0] hover:bg-[#6B1D24] text-[#6B1D24] hover:text-white border border-[#DEC9AC] hover:border-[#6B1D24] font-bold flex items-center justify-center shrink-0 transition shadow-sm cursor-pointer">
@@ -213,13 +286,13 @@
 
             <div id="categorySlider" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 scroll-smooth flex-1">
                 <a href="{{ route('catalog.index') }}#koleksi"
-                   class="px-5 py-2.5 rounded-2xl text-xs font-bold shrink-0 transition shadow-sm {{ !request('category') ? 'bg-[#6B1D24] text-[#FBF8F3] border border-[#6B1D24]' : 'bg-white text-[#6B1D24] border border-[#DEC9AC] hover:bg-[#F3E5D0]/60' }}">
+                   class="px-5 py-2.5 rounded-2xl text-xs font-bold shrink-0 transition shadow-sm {{ !$resolvedCategoryId ? 'bg-[#6B1D24] text-[#FBF8F3] border border-[#6B1D24]' : 'bg-white text-[#6B1D24] border border-[#DEC9AC] hover:bg-[#F3E5D0]/60' }}">
                     ✨ Semua Kategori
                 </a>
 
-                @foreach(($categories ?? collect()) as $cat)
+                @foreach($allCategories as $cat)
                     <a href="{{ route('catalog.index', ['category' => $cat->id]) }}#koleksi"
-                       class="px-5 py-2.5 rounded-2xl text-xs font-bold shrink-0 transition shadow-sm {{ (string) request('category') === (string) $cat->id ? 'bg-[#6B1D24] text-[#FBF8F3] border border-[#6B1D24]' : 'bg-white text-[#6B1D24] border border-[#DEC9AC] hover:bg-[#F3E5D0]/60' }}">
+                       class="px-5 py-2.5 rounded-2xl text-xs font-bold shrink-0 transition shadow-sm {{ (string) $resolvedCategoryId === (string) $cat->id ? 'bg-[#6B1D24] text-[#FBF8F3] border border-[#6B1D24]' : 'bg-white text-[#6B1D24] border border-[#DEC9AC] hover:bg-[#F3E5D0]/60' }}">
                         {{ $cat->nama_kategori }}
                     </a>
                 @endforeach
@@ -231,27 +304,77 @@
             </button>
         </div>
 
-        <!-- Grid Card Produk yang Menyesuaikan Ukuran Gambar -->
+        <!-- Penyaringan Kategori Masing-Masing & Pagination -->
         @php
-            $selectedCategory = request('category');
-            $displayProducts = ($products ?? collect());
-            if ($selectedCategory) {
-                $displayProducts = $displayProducts->filter(function($p) use ($selectedCategory) {
-                    return (string) $p->category_id === (string) $selectedCategory;
-                });
-            }
+            $perPage = 8;
+
+            $filteredCollection = $sourceProducts->filter(function ($p) use ($resolvedCategoryId, $searchQuery, $matchedProductsByKeyword) {
+                $inResolvedCategory = ! $resolvedCategoryId || (string) $p->category_id === (string) $resolvedCategoryId;
+
+                if ($searchQuery === '') {
+                    return $inResolvedCategory;
+                }
+
+                $lowerQ = strtolower($searchQuery);
+                $prodName = strtolower($p->nama_busana ?? '');
+                $descText = strtolower($p->deskripsi ?? '');
+                $catName = strtolower(optional($p->category)->nama_kategori ?? '');
+
+                $matchesKeyword = str_contains($prodName, $lowerQ)
+                    || str_contains($descText, $lowerQ)
+                    || str_contains($catName, $lowerQ);
+
+                if ($resolvedCategoryId) {
+                    if ($matchedProductsByKeyword->isNotEmpty()) {
+                        return $inResolvedCategory && $matchesKeyword;
+                    }
+                    return $inResolvedCategory;
+                }
+
+                return $matchesKeyword;
+            })->values();
+
+            $totalFiltered = $filteredCollection->count();
+            $currentPage = max(1, (int) request()->get('page', 1));
+            $lastPage = max(1, (int) ceil($totalFiltered / $perPage));
+            $currentPage = min($currentPage, $lastPage);
+            $offset = ($currentPage - 1) * $perPage;
+            $displayProducts = $filteredCollection->slice($offset, $perPage);
+            $fromItem = $totalFiltered > 0 ? $offset + 1 : 0;
+            $toItem = $totalFiltered > 0 ? min($offset + $perPage, $totalFiltered) : 0;
+            $activeCategoryObj = $resolvedCategoryId
+                ? $allCategories->first(fn($c) => (string) $c->id === (string) $resolvedCategoryId)
+                : null;
         @endphp
+
+        @if($totalFiltered > 0)
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500 pt-1">
+                <span>
+                    @if($activeCategoryObj)
+                        Kategori <strong class="text-[#6B1D24]">{{ $activeCategoryObj->nama_kategori }}</strong>
+                        @if($searchQuery !== '')
+                            (kata kunci <strong class="text-[#6B1D24]">"{{ $searchQuery }}"</strong>)
+                        @endif
+                        —
+                    @elseif($searchQuery !== '')
+                        Kata kunci <strong class="text-[#6B1D24]">"{{ $searchQuery }}"</strong> —
+                    @endif
+                    Menampilkan <strong class="text-[#231F20]">{{ $fromItem }}–{{ $toItem }}</strong> dari <strong class="text-[#231F20]">{{ $totalFiltered }}</strong> koleksi
+                </span>
+                @if($lastPage > 1)
+                    <span>Halaman <strong class="text-[#231F20]">{{ $currentPage }}</strong> dari <strong class="text-[#231F20]">{{ $lastPage }}</strong></span>
+                @endif
+            </div>
+        @endif
 
         @if($displayProducts->count() > 0)
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 pt-2 items-start">
                 @foreach($displayProducts as $product)
                     @php
-                        $catId = (int) $product->category_id;
-                        $katName = strtolower(optional($product->category)->nama_kategori ?? '');
+                        $katName = strtolower(trim((string) (optional($product->category)->nama_kategori ?? '')));
 
-                        $isBajuEnde = $catId === 1 || str_contains($katName, 'baju ende');
-                        $isPengantinSewaOnly = in_array($catId, [2, 3]) || str_contains($katName, 'gaun pengantin') || str_contains($katName, 'jas pengantin');
-                        $isPengantinSewaJual = in_array($catId, [12, 13]) || str_contains($katName, 'sewa dan jual');
+                        $isBajuEnde = str_contains($katName, 'baju ende');
+                        $isRentalCategory = str_contains($katName, 'pengantin') || str_contains($katName, 'sambut baru');
 
                         $rawFoto = $product->foto ?? $product->foto_produk ?? $product->gambar ?? null;
                         if (!$rawFoto) {
@@ -278,15 +401,16 @@
                                 . (!empty($product->harga_grosir) ? ' | Grosir Set: Rp ' . $product->harga_grosir : '')
                                 . ' | Kemeja Retail: Rp ' . ($product->harga_retail_kemeja ?? '-')
                                 . ' | Kemeja Grosir: Rp ' . ($product->harga_grosir_kemeja ?? '-');
-                        } elseif ($isPengantinSewaJual) {
+                        } elseif ($isRentalCategory && !empty($product->harga_retail)) {
                             $infoHargaModal = 'Sewa: Rp ' . ($product->harga_sewa ?? '-')
-                                . (!empty($product->harga_retail) ? ' | Jual/Retail: Rp ' . $product->harga_retail : '')
+                                . ' | Jual/Retail: Rp ' . $product->harga_retail
                                 . (!empty($product->harga_grosir) ? ' | Grosir: Rp ' . $product->harga_grosir : '');
-                        } elseif ($isPengantinSewaOnly) {
+                        } elseif ($isRentalCategory) {
                             $infoHargaModal = 'Sewa: Rp ' . ($product->harga_sewa ?? '-');
                         } else {
                             $infoHargaModal = 'Retail: Rp ' . ($product->harga_retail ?? '-')
-                                . (!empty($product->harga_grosir) ? ' | Grosir: Rp ' . $product->harga_grosir : '');
+                                . (!empty($product->harga_grosir) ? ' | Grosir: Rp ' . $product->harga_grosir : '')
+                                . (!empty($product->harga_sewa) ? ' | Sewa: Rp ' . $product->harga_sewa : '');
                         }
 
                         $priceOptions = [];
@@ -342,17 +466,15 @@
                                     <div>Kemeja Retail: <span class="font-semibold">Rp {{ $product->harga_retail_kemeja ?? '-' }}</span></div>
                                     <div>Kemeja Grosir: <span class="font-semibold">Rp {{ $product->harga_grosir_kemeja ?? '-' }}</span></div>
                                 </div>
-                            @elseif($isPengantinSewaJual)
+                            @elseif($isRentalCategory && !empty($product->harga_retail))
                                 <div class="text-xs font-bold text-[#6B1D24] space-y-0.5">
                                     <div>Sewa: Rp {{ $product->harga_sewa ?? '-' }}</div>
-                                    @if(!empty($product->harga_retail))
-                                        <div class="text-[11px] font-semibold text-stone-700">Jual / Retail: Rp {{ $product->harga_retail }}</div>
-                                    @endif
+                                    <div class="text-[11px] font-semibold text-stone-700">Jual / Retail: Rp {{ $product->harga_retail }}</div>
                                     @if(!empty($product->harga_grosir))
                                         <div class="text-[11px] font-medium text-stone-500">Grosir: Rp {{ $product->harga_grosir }}</div>
                                     @endif
                                 </div>
-                            @elseif($isPengantinSewaOnly)
+                            @elseif($isRentalCategory)
                                 <div class="text-xs font-bold text-[#6B1D24]">
                                     Sewa: Rp {{ $product->harga_sewa ?? '-' }}
                                 </div>
@@ -398,11 +520,46 @@
                     </article>
                 @endforeach
             </div>
+
+            <!-- Navigasi Pagination -->
+            @if($lastPage > 1)
+                <div class="pt-6 flex flex-wrap items-center justify-center gap-2">
+                    @php
+                        $baseQuery = array_filter([
+                            'q' => $searchQuery !== '' ? $searchQuery : null,
+                            'category' => $resolvedCategoryId,
+                        ]);
+                    @endphp
+
+                    <a href="{{ route('catalog.index', array_merge($baseQuery, ['page' => max(1, $currentPage - 1)])) }}#koleksi"
+                       class="px-4 py-2 rounded-2xl text-xs font-bold border transition {{ $currentPage <= 1 ? 'pointer-events-none opacity-40 bg-white text-stone-400 border-[#E8DEC8]' : 'bg-white hover:bg-[#F3E5D0] text-[#6B1D24] border-[#DEC9AC]' }}">
+                        &lsaquo; Sebelumnya
+                    </a>
+
+                    @for($pageNum = 1; $pageNum <= $lastPage; $pageNum++)
+                        <a href="{{ route('catalog.index', array_merge($baseQuery, ['page' => $pageNum])) }}#koleksi"
+                           class="w-10 h-10 rounded-2xl text-xs font-bold flex items-center justify-center border transition {{ $pageNum === $currentPage ? 'bg-[#6B1D24] text-[#FBF8F3] border-[#6B1D24] shadow-sm' : 'bg-white hover:bg-[#F3E5D0] text-[#6B1D24] border-[#DEC9AC]' }}">
+                            {{ $pageNum }}
+                        </a>
+                    @endfor
+
+                    <a href="{{ route('catalog.index', array_merge($baseQuery, ['page' => min($lastPage, $currentPage + 1)])) }}#koleksi"
+                       class="px-4 py-2 rounded-2xl text-xs font-bold border transition {{ $currentPage >= $lastPage ? 'pointer-events-none opacity-40 bg-white text-stone-400 border-[#E8DEC8]' : 'bg-white hover:bg-[#F3E5D0] text-[#6B1D24] border-[#DEC9AC]' }}">
+                        Berikutnya &rsaquo;
+                    </a>
+                </div>
+            @endif
         @else
-            <div class="bg-white py-16 text-center rounded-3xl border border-[#E8DEC8] space-y-2">
+            <div class="bg-white py-16 text-center rounded-3xl border border-[#E8DEC8] space-y-3">
                 <p class="text-2xl">🛍️</p>
-                <h3 class="font-bold text-base text-[#231F20]">Belum Ada Koleksi di Kategori Ini</h3>
-                <p class="text-xs text-stone-500">Silakan tambahkan busana baru melalui halaman Admin/Staff.</p>
+                <h3 class="font-bold text-base text-[#231F20]">Belum Ada Koleksi yang Sesuai</h3>
+                <p class="text-xs text-stone-500">Coba ubah kata kunci pencarian atau pilih kategori lain.</p>
+                @if($searchQuery !== '' || $resolvedCategoryId)
+                    <a href="{{ route('catalog.index') }}#koleksi"
+                       class="inline-block mt-1 px-4 py-2 rounded-xl bg-[#6B1D24] text-white text-xs font-bold hover:bg-[#471015] transition">
+                        Tampilkan Semua Koleksi
+                    </a>
+                @endif
             </div>
         @endif
 
@@ -415,48 +572,113 @@
 
         <div class="max-w-3xl space-y-3">
             <span class="bg-[#F3E5D0] text-[#6B1D24] text-xs font-bold px-3.5 py-1.5 rounded-full uppercase tracking-wider border border-[#E3CCA9]">
-                Booking / Pemesanan Cepat
+                Booking / Pemesanan Penyewaan Langsung
             </span>
             <h2 class="font-serif text-3xl sm:text-4xl font-bold text-[#6B1D24] leading-tight">
-                Formulir Pemesanan & Penyewaan Busana
+                Formulir Penyewaan Busana
             </h2>
             <p class="text-sm text-stone-600 leading-relaxed">
-                Isi formulir di bawah ini untuk memesan atau mengecek ketersediaan koleksi Toko Lolita. Data pemesanan Anda akan otomatis terkirim ke WhatsApp Admin.
+                Isi formulir di bawah ini untuk mengajukan penyewaan koleksi Toko Lolita. Data penyewaan Anda akan langsung tercatat di sistem manajemen toko dan dapat segera dikonfirmasi ke WhatsApp Admin.
             </p>
         </div>
 
-        <div class="bg-white rounded-3xl border border-[#E8DEC8] p-8 sm:p-12 shadow-sm">
-            <form id="rentalWaForm" onsubmit="sendRentalToWhatsApp(event)" class="space-y-6 text-xs font-medium">
+        @php
+            $rentalCategories = $allCategories->filter(function ($c) {
+                $n = strtolower(trim((string) ($c->nama_kategori ?? '')));
+                return str_contains($n, 'pengantin') || str_contains($n, 'sambut baru');
+            });
+            $selectedRentalJenis = old('jenis_busana');
+        @endphp
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                    <div>
-                        <label class="block font-bold text-[#231F20] mb-2 text-sm">Nama Lengkap Pemesan <span class="text-[#6B1D24]">*</span></label>
-                        <input type="text" id="waNama" required placeholder="Masukkan nama Anda" class="w-full px-5 py-4 rounded-2xl border border-[#DEC9AC] bg-[#FBF8F3] focus:outline-none focus:border-[#6B1D24] text-sm shadow-sm">
-                    </div>
-                    <div>
-                        <label class="block font-bold text-[#231F20] mb-2 text-sm">Tanggal Acara / Pengambilan <span class="text-[#6B1D24]">*</span></label>
-                        <input type="date" id="waTanggal" required class="w-full px-5 py-4 rounded-2xl border border-[#DEC9AC] bg-[#FBF8F3] focus:outline-none focus:border-[#6B1D24] text-sm shadow-sm">
-                    </div>
-                </div>
+        <div class="bg-white rounded-3xl border border-[#E8DEC8] p-8 sm:p-12 shadow-sm">
+            <form action="{{ route('catalog.rental.store') }}#penyewaan" method="POST" class="space-y-6 text-xs font-medium">
+                @csrf
 
                 <div>
-                    <label class="block font-bold text-[#231F20] mb-2 text-sm">Pilih Busana / Koleksi <span class="text-[#6B1D24]">*</span></label>
-                    <select id="waProduk" required class="w-full px-5 py-4 rounded-2xl border border-[#DEC9AC] bg-[#FBF8F3] focus:outline-none focus:border-[#6B1D24] text-sm shadow-sm">
-                        <option value="">-- Pilih Koleksi Busana --</option>
-                        @foreach($products ?? [] as $prod)
-                            <option value="{{ $prod->nama_busana }}">{{ $prod->nama_busana }} ({{ optional($prod->category)->nama_kategori }}) - {{ $prod->status_ketersediaan }}</option>
+                    <label for="rentalProductSelect" class="block font-bold text-[#231F20] mb-2 text-sm">
+                        Pilih Busana Tersedia <span class="text-[#6B1D24]">*</span>
+                    </label>
+                    <select id="rentalProductSelect" name="jenis_busana" required
+                            class="w-full px-5 py-4 rounded-2xl border border-[#DEC9AC] bg-[#FBF8F3] focus:outline-none focus:border-[#6B1D24] text-sm shadow-sm">
+                        <option value="">-- Pilih Busana yang Tersedia --</option>
+                        @foreach($rentalCategories as $rcat)
+                            <option value="{{ $rcat->nama_kategori }}" {{ $selectedRentalJenis === $rcat->nama_kategori ? 'selected' : '' }}>
+                                {{ $rcat->nama_kategori }}
+                            </option>
                         @endforeach
+                        @if($rentalCategories->isEmpty())
+                            <option value="Gaun pengantin" {{ $selectedRentalJenis === 'Gaun pengantin' ? 'selected' : '' }}>Gaun pengantin</option>
+                            <option value="Gaun sambut baru" {{ $selectedRentalJenis === 'Gaun sambut baru' ? 'selected' : '' }}>Gaun sambut baru</option>
+                            <option value="Jas pengantin" {{ $selectedRentalJenis === 'Jas pengantin' ? 'selected' : '' }}>Jas pengantin</option>
+                            <option value="Jas sambut baru" {{ $selectedRentalJenis === 'Jas sambut baru' ? 'selected' : '' }}>Jas sambut baru</option>
+                        @endif
                     </select>
                 </div>
 
-                <div>
-                    <label class="block font-bold text-[#231F20] mb-2 text-sm">Catatan Ukuran atau Keterangan Tambahan</label>
-                    <textarea id="waCatatan" rows="4" placeholder="Contoh: Ukuran L, warna maroon, pembelian grosir..." class="w-full px-5 py-4 rounded-2xl border border-[#DEC9AC] bg-[#FBF8F3] focus:outline-none focus:border-[#6B1D24] text-sm shadow-sm"></textarea>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                    <div>
+                        <label for="rentalNama" class="block font-bold text-[#231F20] mb-2 text-sm">
+                            Nama Lengkap Pelanggan <span class="text-[#6B1D24]">*</span>
+                        </label>
+                        <input type="text" id="rentalNama" name="nama_pelanggan" value="{{ old('nama_pelanggan') }}" required
+                               placeholder="Masukkan nama lengkap Anda"
+                               class="w-full px-5 py-4 rounded-2xl border border-[#DEC9AC] bg-[#FBF8F3] focus:outline-none focus:border-[#6B1D24] text-sm shadow-sm">
+                    </div>
+
+                    <div>
+                        <label for="rentalNoHp" class="block font-bold text-[#231F20] mb-2 text-sm">
+                            No. HP / WhatsApp <span class="text-[#6B1D24]">*</span>
+                        </label>
+                        <input type="text" id="rentalNoHp" name="no_hp" value="{{ old('no_hp') }}" required
+                               placeholder="Contoh: 081234567890"
+                               class="w-full px-5 py-4 rounded-2xl border border-[#DEC9AC] bg-[#FBF8F3] focus:outline-none focus:border-[#6B1D24] text-sm shadow-sm">
+                    </div>
                 </div>
 
-                <div>
-                    <button type="submit" class="w-full bg-[#6B1D24] hover:bg-[#471015] text-[#FBF8F3] font-bold py-4 rounded-2xl transition shadow-lg text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center space-x-2 cursor-pointer">
-                        <span>💬 Kirim Pesanan ke WhatsApp Admin</span>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                    <div>
+                        <label for="rentalTanggalSewa" class="block font-bold text-[#231F20] mb-2 text-sm">
+                            Tanggal Mulai Sewa <span class="text-[#6B1D24]">*</span>
+                        </label>
+                        <input type="date" id="rentalTanggalSewa" name="tanggal_sewa" value="{{ old('tanggal_sewa', date('Y-m-d')) }}" required
+                               class="w-full px-5 py-4 rounded-2xl border border-[#DEC9AC] bg-[#FBF8F3] focus:outline-none focus:border-[#6B1D24] text-sm shadow-sm">
+                    </div>
+
+                    <div>
+                        <label for="rentalTanggalKembali" class="block font-bold text-[#231F20] mb-2 text-sm">
+                            Tanggal Pengembalian <span class="text-[#6B1D24]">*</span>
+                        </label>
+                        <input type="date" id="rentalTanggalKembali" name="tanggal_kembali" value="{{ old('tanggal_kembali') }}" required
+                               class="w-full px-5 py-4 rounded-2xl border border-[#DEC9AC] bg-[#FBF8F3] focus:outline-none focus:border-[#6B1D24] text-sm shadow-sm">
+                    </div>
+                </div>
+
+                @if ($errors->any())
+                    <div class="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-2xl text-xs font-semibold">
+                        {{ $errors->first() }}
+                    </div>
+                @endif
+
+                @if (session('success'))
+                    <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-semibold flex flex-wrap items-center justify-between gap-3">
+                        <span>✅ {{ session('success') }}</span>
+                        <a href="https://wa.me/6281234567890?text={{ urlencode('Halo Admin Toko Lolita Ende, saya baru saja mengajukan penyewaan melalui website. ' . session('success')) }}"
+                           target="_blank" rel="noopener noreferrer"
+                           class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition">
+                            💬 Konfirmasi ke WhatsApp Admin
+                        </a>
+                    </div>
+                @endif
+
+                <div class="flex flex-col sm:flex-row gap-3 pt-2">
+                    <button type="submit"
+                            class="flex-1 bg-[#6B1D24] hover:bg-[#471015] text-[#FBF8F3] font-bold py-4 px-6 rounded-2xl transition shadow-lg text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer">
+                        <span>📝 Ajukan Penyewaan Sekarang</span>
+                    </button>
+
+                    <button type="button" onclick="sendRentalPreviewToWhatsApp()"
+                            class="sm:w-auto bg-[#F3E5D0] hover:bg-[#E7D2B3] text-[#6B1D24] border border-[#DEC9AC] font-bold py-4 px-6 rounded-2xl transition text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer">
+                        <span>💬 Tanya via WhatsApp</span>
                     </button>
                 </div>
 
@@ -486,7 +708,7 @@
                     </div>
                     <div class="flex items-center space-x-2">
                         <span class="text-base">⏰</span>
-                        <p class="font-semibold text-[#231F24]">Senin – Sabtu: 08.30 – 20.00 WITA</p>
+                        <p class="font-semibold text-[#231F20]">Senin – Sabtu: 08.30 – 20.00 WITA</p>
                     </div>
                 </div>
             </div>
@@ -580,7 +802,7 @@
             <div class="md:col-span-4 space-y-3">
                 <h3 class="font-bold text-[#231F20] uppercase tracking-wider text-[11px]">Media Sosial & Kontak</h3>
                 <div class="flex flex-wrap gap-2">
-                    <a href="https://instagram.com" target="_blank" rel="noopener noreferrer"
+                    <a href="https://www.instagram.com/dwioctaviani84.do/?hl=en" target="_blank" rel="noopener noreferrer"
                        class="px-3.5 py-2 rounded-xl bg-[#FBF8F3] border border-[#DEC9AC] hover:bg-[#6B1D24] hover:border-[#6B1D24] hover:text-white text-[#6B1D24] font-bold transition">
                         Instagram
                     </a>
@@ -588,7 +810,7 @@
                        class="px-3.5 py-2 rounded-xl bg-[#FBF8F3] border border-[#DEC9AC] hover:bg-[#6B1D24] hover:border-[#6B1D24] hover:text-white text-[#6B1D24] font-bold transition">
                         Facebook
                     </a>
-                    <a href="https://tiktok.com" target="_blank" rel="noopener noreferrer"
+                    <a href="https://www.tiktok.com/@lolita.wedding" target="_blank" rel="noopener noreferrer"
                        class="px-3.5 py-2 rounded-xl bg-[#FBF8F3] border border-[#DEC9AC] hover:bg-[#231F20] hover:border-[#231F20] hover:text-white text-[#231F20] font-bold transition">
                         TikTok
                     </a>
@@ -680,10 +902,12 @@
         }
 
         const productModal = document.getElementById('productModal');
-        let currentSelectedProduct = '';
+        let currentSelectedCategory = '';
+        let currentSelectedName = '';
 
         function openProductModal(data) {
-            currentSelectedProduct = data.nama;
+            currentSelectedCategory = (data.kategori || '').toLowerCase();
+            currentSelectedName = (data.nama || '').toLowerCase();
             document.getElementById('modalTitle').innerText = data.nama;
             document.getElementById('modalCategory').innerText = data.kategori;
             document.getElementById('modalHarga').innerText = data.infoHarga;
@@ -701,29 +925,47 @@
 
         function selectProductToForm() {
             closeProductModal();
-            const selectEl = document.getElementById('waProduk');
-            for (let i = 0; i < selectEl.options.length; i++) {
-                if (selectEl.options[i].value === currentSelectedProduct) {
-                    selectEl.selectedIndex = i;
-                    break;
+            const selectEl = document.getElementById('rentalProductSelect');
+            if (selectEl) {
+                const matchedOption = Array.from(selectEl.options).find(opt => {
+                    const valLower = (opt.value || '').toLowerCase();
+                    return valLower !== '' && (
+                        valLower === currentSelectedCategory ||
+                        currentSelectedCategory.includes(valLower) ||
+                        currentSelectedName.includes(valLower)
+                    );
+                });
+
+                if (matchedOption) {
+                    selectEl.value = matchedOption.value;
+                } else if (currentSelectedCategory.includes('jas') || currentSelectedName.includes('jas')) {
+                    const jasOpt = Array.from(selectEl.options).find(o => (o.value || '').toLowerCase().includes('jas'));
+                    if (jasOpt) selectEl.value = jasOpt.value;
+                } else if (currentSelectedCategory.includes('gaun') || currentSelectedName.includes('gaun')) {
+                    const gaunOpt = Array.from(selectEl.options).find(o => (o.value || '').toLowerCase().includes('gaun'));
+                    if (gaunOpt) selectEl.value = gaunOpt.value;
                 }
             }
             document.getElementById('penyewaan').scrollIntoView({ behavior: 'smooth' });
         }
 
-        function sendRentalToWhatsApp(event) {
-            event.preventDefault();
-            const nama = document.getElementById('waNama').value;
-            const produk = document.getElementById('waProduk').value;
-            const tanggal = document.getElementById('waTanggal').value;
-            const catatan = document.getElementById('waCatatan').value || '-';
+        function sendRentalPreviewToWhatsApp() {
+            const nama = document.getElementById('rentalNama')?.value || '-';
+            const noHp = document.getElementById('rentalNoHp')?.value || '-';
+            const selectEl = document.getElementById('rentalProductSelect');
+            const produk = selectEl && selectEl.value
+                ? selectEl.value
+                : 'Belum dipilih';
+            const tglSewa = document.getElementById('rentalTanggalSewa')?.value || '-';
+            const tglKembali = document.getElementById('rentalTanggalKembali')?.value || '-';
 
-            const pesan = `Halo Admin *Toko Lolita Wedding Gown & Kebaya Ende*, saya ingin melakukan pemesanan/penyewaan:\n\n` +
-                          `• *Nama Pemesan:* ${nama}\n` +
-                          `• *Pilihan Busana:* ${produk}\n` +
-                          `• *Tanggal Acara / Pengambilan:* ${tanggal}\n` +
-                          `• *Catatan Tambahan:* ${catatan}\n\n` +
-                          `Mohon informasi ketersediaannya. Terima kasih!`;
+            const pesan = `Halo Admin *Toko Lolita Wedding Gown & Kebaya Ende*, saya ingin menanyakan ketersediaan penyewaan:\n\n` +
+                          `• *Nama Pelanggan:* ${nama}\n` +
+                          `• *No. HP:* ${noHp}\n` +
+                          `• *Busana:* ${produk}\n` +
+                          `• *Tanggal Sewa:* ${tglSewa}\n` +
+                          `• *Tanggal Kembali:* ${tglKembali}\n\n` +
+                          `Terima kasih!`;
 
             const nomorWaAdmin = '6281234567890';
             window.open(`https://wa.me/${nomorWaAdmin}?text=${encodeURIComponent(pesan)}`, '_blank');
@@ -732,3 +974,6 @@
 
 </body>
 </html>
+```[cite: 5, 6, 7]
+
+Jika ada nama kolom harga atau foto pada tabel `products` yang berbeda dari yang dipakai di atas, beri tahu saja agar bisa disesuaikan.
