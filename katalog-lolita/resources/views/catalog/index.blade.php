@@ -21,31 +21,41 @@
         $cartTotalQty = collect($cartSession)->sum('qty');
         $cartSubtotalAll = collect($cartSession)->sum('subtotal');
         $allCategories = $categories ?? collect();
+
+        $loginUrl = \Illuminate\Support\Facades\Route::has('login')
+            ? route('login')
+            : url('/login');
+        $dashboardUrl = \Illuminate\Support\Facades\Route::has('panel.dashboard')
+            ? route('panel.dashboard')
+            : url('/panel/dashboard');
+        $cartUrl = \Illuminate\Support\Facades\Route::has('cart.index')
+            ? route('cart.index')
+            : url('/keranjang');
     @endphp
 
     <!-- ========================================================================= -->
     <!-- 1. NAVBAR PUBLIK -->
     <!-- ========================================================================= -->
     <header class="bg-white/95 backdrop-blur-md border-b border-[#E8DEC8] sticky top-0 z-50">
-        <div class="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center gap-4">
-            <a href="{{ route('catalog.index') }}" class="flex flex-col">
-                <span class="font-serif text-xl sm:text-2xl font-bold tracking-wider text-[#6B1D24]">LOLITA ENDE</span>
-                <span class="text-[10px] font-semibold tracking-widest text-stone-500 uppercase">Wedding Gown & Kebaya</span>
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex justify-between items-center gap-3 sm:gap-4">
+            <a href="{{ route('catalog.index') }}" class="flex flex-col min-w-0">
+                <span class="font-serif text-xl sm:text-2xl font-bold tracking-wider text-[#6B1D24] truncate">LOLITA ENDE</span>
+                <span class="text-[10px] font-semibold tracking-widest text-stone-500 uppercase truncate">Wedding Gown & Kebaya</span>
             </a>
 
-            <nav class="hidden md:flex items-center space-x-8 text-sm font-semibold text-stone-700">
+            <nav class="hidden lg:flex items-center space-x-8 text-sm font-semibold text-stone-700">
                 <a href="#beranda" class="hover:text-[#6B1D24] transition">Beranda & Sejarah</a>
                 <a href="#koleksi" class="hover:text-[#6B1D24] transition">Koleksi Butik</a>
                 <a href="#penyewaan" class="hover:text-[#6B1D24] transition">Form Penyewaan</a>
                 <a href="#kunjungi-toko" class="hover:text-[#6B1D24] transition">Kunjungi Toko</a>
             </nav>
 
-            <!-- Tombol Ikon Keranjang (Kiri) + Tombol Masuk Panel (Kanan) -->
-            <div class="flex items-center gap-2.5 sm:gap-3">
-                <a href="{{ route('cart.index') }}"
+            <!-- Tombol Keranjang (Kiri) + Tombol Login / Masuk Panel (Kanan) -->
+            <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                <a href="{{ $cartUrl }}"
                    title="Buka Keranjang Belanja"
                    aria-label="Keranjang Belanja"
-                   class="relative inline-flex items-center gap-2 bg-[#FBF8F3] hover:bg-[#F3E5D0] text-[#6B1D24] px-3.5 sm:px-4 py-2.5 rounded-2xl text-xs font-bold transition border border-[#DEC9AC] shadow-sm">
+                   class="relative inline-flex items-center gap-2 bg-[#FBF8F3] hover:bg-[#F3E5D0] text-[#6B1D24] px-3 sm:px-4 py-2.5 rounded-2xl text-xs font-bold transition border border-[#DEC9AC] shadow-sm">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
                     </svg>
@@ -56,12 +66,16 @@
                 </a>
 
                 @auth
-                    <a href="{{ route('panel.dashboard') }}" class="bg-[#6B1D24] hover:bg-[#471015] text-[#FBF8F3] px-4 sm:px-5 py-2.5 rounded-2xl text-xs font-bold transition shadow-md border border-[#52151B] shrink-0">
-                        📊 Buka Panel
+                    <a href="{{ $dashboardUrl }}"
+                       class="inline-flex items-center gap-1.5 bg-[#6B1D24] hover:bg-[#471015] text-[#FBF8F3] px-4 sm:px-5 py-2.5 rounded-2xl text-xs font-bold transition shadow-md border border-[#52151B] shrink-0">
+                        <span>📊</span>
+                        <span>Buka Panel</span>
                     </a>
                 @else
-                    <a href="{{ route('login') }}" class="bg-[#6B1D24] hover:bg-[#471015] text-[#FBF8F3] px-4 sm:px-5 py-2.5 rounded-2xl text-xs font-bold transition shadow-md border border-[#52151B] shrink-0">
-                        🔑 Masuk Panel
+                    <a href="{{ $loginUrl }}"
+                       class="inline-flex items-center gap-1.5 bg-[#6B1D24] hover:bg-[#471015] text-[#FBF8F3] px-4 sm:px-5 py-2.5 rounded-2xl text-xs font-bold transition shadow-md border border-[#52151B] shrink-0">
+                        <span>🔑</span>
+                        <span>Login</span>
                     </a>
                 @endauth
             </div>
@@ -70,26 +84,33 @@
 
     <!-- Notifikasi Sukses / Error Global -->
     @if(session('success') || session('error') || $errors->any())
-        <div class="max-w-7xl mx-auto px-6 pt-6">
+        <div class="max-w-7xl mx-auto px-6 pt-6 space-y-2">
             @if(session('success'))
                 <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-5 py-3.5 rounded-2xl text-xs sm:text-sm font-semibold flex flex-wrap items-center justify-between gap-3 shadow-sm">
                     <span>✅ {{ session('success') }}</span>
-                    @if($cartTotalQty > 0)
-                        <a href="{{ route('cart.index') }}" class="underline font-bold text-[#6B1D24]">
-                            Lihat Keranjang ({{ $cartTotalQty }} item) &rarr;
+                    <div class="flex flex-wrap items-center gap-3">
+                        @if($cartTotalQty > 0)
+                            <a href="{{ $cartUrl }}" class="underline font-bold text-[#6B1D24]">
+                                Lihat Keranjang ({{ $cartTotalQty }} item) &rarr;
+                            </a>
+                        @endif
+                        <a href="https://wa.me/6281234567890?text={{ urlencode('Halo Admin Toko Lolita Ende, ' . session('success')) }}"
+                           target="_blank" rel="noopener noreferrer"
+                           class="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition">
+                            💬 Konfirmasi WhatsApp
                         </a>
-                    @endif
+                    </div>
                 </div>
             @endif
 
             @if(session('error'))
-                <div class="bg-rose-50 border border-rose-200 text-rose-800 px-5 py-3.5 rounded-2xl text-xs sm:text-sm font-semibold shadow-sm mt-2">
+                <div class="bg-rose-50 border border-rose-200 text-rose-800 px-5 py-3.5 rounded-2xl text-xs sm:text-sm font-semibold shadow-sm">
                     ⚠️ {{ session('error') }}
                 </div>
             @endif
 
             @if($errors->any())
-                <div class="bg-rose-50 border border-rose-200 text-rose-800 px-5 py-3.5 rounded-2xl text-xs sm:text-sm font-medium shadow-sm mt-2 space-y-1">
+                <div class="bg-rose-50 border border-rose-200 text-rose-800 px-5 py-3.5 rounded-2xl text-xs sm:text-sm font-medium shadow-sm space-y-1">
                     @foreach($errors->all() as $err)
                         <div>• {{ $err }}</div>
                     @endforeach
@@ -205,7 +226,7 @@
                 <p class="text-xs text-stone-500 mt-1">Pilih beberapa koleksi ke keranjang lalu checkout sekaligus lewat WhatsApp, atau ajukan penyewaan langsung di bawah.</p>
             </div>
 
-            <a href="{{ route('cart.index') }}" class="inline-flex items-center gap-2 bg-white hover:bg-[#F3E5D0] text-[#6B1D24] border border-[#DEC9AC] px-4 py-2 rounded-xl text-xs font-bold transition shadow-sm">
+            <a href="{{ $cartUrl }}" class="inline-flex items-center gap-2 bg-white hover:bg-[#F3E5D0] text-[#6B1D24] border border-[#DEC9AC] px-4 py-2 rounded-xl text-xs font-bold transition shadow-sm">
                 <span>🛒 Lihat Keranjang ({{ $cartTotalQty }})</span>
                 @if($cartSubtotalAll > 0)
                     <span class="text-stone-600">• Rp {{ number_format($cartSubtotalAll, 0, ',', '.') }}</span>
@@ -488,24 +509,26 @@
                             @endif
 
                             <!-- Form Tambah ke Keranjang -->
-                            <form action="{{ route('cart.add', $product->id) }}" method="POST" class="space-y-2 pt-1">
-                                @csrf
-                                <div class="flex items-center gap-2">
-                                    <select name="price_type" required
-                                            class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-[#DEC9AC] bg-[#FBF8F3] text-[11px] font-semibold text-[#231F20] focus:outline-none focus:border-[#6B1D24]">
-                                        @foreach($priceOptions as $opt)
-                                            <option value="{{ $opt['value'] }}">{{ $opt['label'] }}</option>
-                                        @endforeach
-                                    </select>
-                                    <input type="number" name="qty" value="1" min="1" aria-label="Jumlah"
-                                           class="w-16 px-2.5 py-2 rounded-xl border border-[#DEC9AC] bg-[#FBF8F3] text-xs font-bold text-center text-[#231F20] focus:outline-none focus:border-[#6B1D24]">
-                                </div>
+                            @if(\Illuminate\Support\Facades\Route::has('cart.add'))
+                                <form action="{{ route('cart.add', $product->id) }}" method="POST" class="space-y-2 pt-1">
+                                    @csrf
+                                    <div class="flex items-center gap-2">
+                                        <select name="price_type" required
+                                                class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-[#DEC9AC] bg-[#FBF8F3] text-[11px] font-semibold text-[#231F20] focus:outline-none focus:border-[#6B1D24]">
+                                            @foreach($priceOptions as $opt)
+                                                <option value="{{ $opt['value'] }}">{{ $opt['label'] }}</option>
+                                            @endforeach
+                                        </select>
+                                        <input type="number" name="qty" value="1" min="1" aria-label="Jumlah"
+                                               class="w-16 px-2.5 py-2 rounded-xl border border-[#DEC9AC] bg-[#FBF8F3] text-xs font-bold text-center text-[#231F20] focus:outline-none focus:border-[#6B1D24]">
+                                    </div>
 
-                                <button type="submit"
-                                        class="w-full bg-[#F3E5D0] hover:bg-[#E7D2B3] text-[#6B1D24] border border-[#DEC9AC] px-4 py-2 rounded-2xl text-xs font-bold transition cursor-pointer">
-                                    🛒 + Keranjang
-                                </button>
-                            </form>
+                                    <button type="submit"
+                                            class="w-full bg-[#F3E5D0] hover:bg-[#E7D2B3] text-[#6B1D24] border border-[#DEC9AC] px-4 py-2 rounded-2xl text-xs font-bold transition cursor-pointer">
+                                        🛒 + Keranjang
+                                    </button>
+                                </form>
+                            @endif
 
                             <button type="button" onclick="openProductModal({
                                 nama: '{{ addslashes($product->nama_busana) }}',
@@ -588,10 +611,13 @@
                 return str_contains($n, 'pengantin') || str_contains($n, 'sambut baru');
             });
             $selectedRentalJenis = old('jenis_busana');
+            $rentalStoreUrl = \Illuminate\Support\Facades\Route::has('catalog.rental.store')
+                ? route('catalog.rental.store') . '#penyewaan'
+                : url('/sewa') . '#penyewaan';
         @endphp
 
         <div class="bg-white rounded-3xl border border-[#E8DEC8] p-8 sm:p-12 shadow-sm">
-            <form action="{{ route('catalog.rental.store') }}#penyewaan" method="POST" class="space-y-6 text-xs font-medium">
+            <form action="{{ $rentalStoreUrl }}" method="POST" class="space-y-6 text-xs font-medium">
                 @csrf
 
                 <div>
@@ -652,23 +678,6 @@
                                class="w-full px-5 py-4 rounded-2xl border border-[#DEC9AC] bg-[#FBF8F3] focus:outline-none focus:border-[#6B1D24] text-sm shadow-sm">
                     </div>
                 </div>
-
-                @if ($errors->any())
-                    <div class="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-2xl text-xs font-semibold">
-                        {{ $errors->first() }}
-                    </div>
-                @endif
-
-                @if (session('success'))
-                    <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-semibold flex flex-wrap items-center justify-between gap-3">
-                        <span>✅ {{ session('success') }}</span>
-                        <a href="https://wa.me/6281234567890?text={{ urlencode('Halo Admin Toko Lolita Ende, saya baru saja mengajukan penyewaan melalui website. ' . session('success')) }}"
-                           target="_blank" rel="noopener noreferrer"
-                           class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition">
-                            💬 Konfirmasi ke WhatsApp Admin
-                        </a>
-                    </div>
-                @endif
 
                 <div class="flex flex-col sm:flex-row gap-3 pt-2">
                     <button type="submit"
@@ -795,6 +804,13 @@
                     <li><a href="#koleksi" class="hover:text-[#6B1D24] transition">Koleksi Butik</a></li>
                     <li><a href="#penyewaan" class="hover:text-[#6B1D24] transition">Form Penyewaan</a></li>
                     <li><a href="#kunjungi-toko" class="hover:text-[#6B1D24] transition">Kunjungi Toko</a></li>
+                    <li>
+                        @auth
+                            <a href="{{ $dashboardUrl }}" class="hover:text-[#6B1D24] transition font-semibold text-[#6B1D24]">Buka Panel Manajemen</a>
+                        @else
+                            <a href="{{ $loginUrl }}" class="hover:text-[#6B1D24] transition font-semibold text-[#6B1D24]">Login Pengelola</a>
+                        @endauth
+                    </li>
                 </ul>
             </div>
 
@@ -974,6 +990,3 @@
 
 </body>
 </html>
-```[cite: 5, 6, 7]
-
-Jika ada nama kolom harga atau foto pada tabel `products` yang berbeda dari yang dipakai di atas, beri tahu saja agar bisa disesuaikan.
