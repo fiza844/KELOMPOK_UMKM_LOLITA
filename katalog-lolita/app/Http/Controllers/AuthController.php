@@ -4,82 +4,90 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
-    /**
-     * Menampilkan halaman login dengan menghasilkan teks CAPTCHA acak.
-     */
     public function showLoginForm()
     {
-        // Jika waktu blokir sudah kedaluwarsa dari waktu sekarang, bersihkan sesi lockout
         if (session('lockout_time') && session('lockout_time') <= time()) {
             session()->forget(['lockout_time', 'failed_captcha_attempts']);
         }
 
-        // Jika sedang dalam masa lockout yang aktif
         if (session('lockout_time') && session('lockout_time') > time()) {
             return view('auth.login');
         }
 
-        // Buat string acak untuk CAPTCHA (6 karakter)
-        $captchaText = strtoupper(substr(md5(mt_rand()), 0, 6));
+        $captchaText = strtoupper(Str::random(6));
         session(['captcha_string' => $captchaText]);
 
         return view('auth.login', ['captchaText' => $captchaText]);
     }
 
-    /**
-     * Proses autentikasi login dan pemeriksaan CAPTCHA serta sistem blokir.
-     */
     public function login(Request $request)
     {
-        // Validasi input form dasar
+        if (session('lockout_time') && session('lockout_time') <= time()) {
+            session()->forget(['lockout_time', 'failed_captcha_attempts']);
+        }
+
+        if (session('lockout_time') && session('lockout_time') > time()) {
+            $sisaMenit = ceil((session('lockout_time') - time()) / 60);
+            return back()
+                ->withErrors(['captcha' => "Terlalu banyak percobaan gagal. Coba lagi dalam {$sisaMenit} menit."])
+                ->withInput($request->only('email'));
+        }
+
         $request->validate([
             'email' => 'required|email',
-            'password' => 'required',
+            'password' => 'required|string',
             'captcha' => 'required|string',
         ]);
 
-        // 1. Cek Validasi CAPTCHA (Tidak peduli huruf besar/kecil)
         $sessionCaptcha = session('captcha_string');
-        if (!$sessionCaptcha || strtoupper($request->captcha) !== strtoupper($sessionCaptcha)) {
-            
-            // Tambah counter kesalahan CAPTCHA di sesi
+        if (! $sessionCaptcha || strtoupper(trim($request->captcha)) !== strtoupper($sessionCaptcha)) {
             $failedAttempts = session('failed_captcha_attempts', 0) + 1;
-            session(['failed_captcha_attempts' => $failedAttempts]);
 
-            // Jika sudah salah 3 kali, aktifkan lockout tepat selama 15 menit (900 detik)
             if ($failedAttempts >= 3) {
-                $lockoutTime = time() + 900; // 900 detik = 15 menit ke depan
-                session(['lockout_time' => $lockoutTime]);
-                session()->forget('failed_captcha_attempts');
+                session([
+                    'lockout_time' => time() + 900,
+                    'failed_captcha_attempts' => 0,
+                ]);
+                session()->forget('captcha_string');
 
-                return back()->withErrors(['captcha' => 'Anda telah salah verifikasi CAPTCHA 3 kali. Akun dikunci sementara.']);
+                return back()
+                    ->withErrors(['captcha' => 'Anda telah salah verifikasi CAPTCHA 3 kali. Login dikunci sementara selama 15 menit.'])
+                    ->withInput($request->only('email'));
             }
 
-            return back()->withErrors(['captcha' => 'Kode verifikasi CAPTCHA salah! Silakan coba lagi.'])->withInput();
+            session([
+                'failed_captcha_attempts' => $failedAttempts,
+                'captcha_string' => strtoupper(Str::random(6)),
+            ]);
+
+            return back()
+                ->withErrors(['captcha' => 'Kode verifikasi CAPTCHA salah! Silakan coba lagi.'])
+                ->withInput($request->only('email'));
         }
 
-        // 2. Cek Proses Kredensial Login (Email & Password)
-        $credentials = $request->only('email', 'password');
+        $credentials = [
+            'email' => $request->email,
+            'password' => $request->password,
+        ];
 
         if (Auth::attempt($credentials)) {
-            // Jika login sukses, bersihkan seluruh data sesi keamanan yang terkait lockout & captcha
             $request->session()->regenerate();
             session()->forget(['failed_captcha_attempts', 'lockout_time', 'captcha_string']);
 
-            return redirect()->intended('/panel/dashboard');
+            return redirect()->intended(route('panel.dashboard'));
         }
 
-        // Jika login gagal (email atau password salah)
-        return back()->withErrors(['email' => 'Email atau kata sandi yang Anda masukkan salah.'])->withInput();
+        session(['captcha_string' => strtoupper(Str::random(6))]);
+
+        return back()
+            ->withErrors(['email' => 'Email atau kata sandi yang Anda masukkan salah.'])
+            ->withInput($request->only('email'));
     }
 
-    /**
-     * Proses keluar (logout) dari panel.
-     */
     public function logout(Request $request)
     {
         Auth::logout();
