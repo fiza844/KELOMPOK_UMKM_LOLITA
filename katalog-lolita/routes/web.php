@@ -124,11 +124,11 @@ Route::post('/logout', function (Request $request) {
 
 
 // =========================================================================
-// 3. PANEL MANAJEMEN OWNER & STAFF (Dilindungi Middleware 'auth')
+// 3. PANEL MANAJEMEN OWNER/ADMIN & STAFF (Dilindungi Middleware 'auth' & 'role')
 // =========================================================================
-Route::middleware('auth')->prefix('panel')->name('panel.')->group(function () {
+Route::middleware(['auth', 'role:admin,owner,staff'])->prefix('panel')->name('panel.')->group(function () {
 
-    // Dashboard Tunggal (Controller memilih view owner/staff sesuai role)
+    // Dashboard Tunggal (Controller memilih view sesuai role)
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     // Manajemen Produk / Kelola Katalog
@@ -149,24 +149,24 @@ Route::middleware('auth')->prefix('panel')->name('panel.')->group(function () {
     Route::get('settings/account', [SettingController::class, 'account'])->name('settings.account');
     Route::put('settings/account', [SettingController::class, 'updateAccount'])->name('settings.account.update');
 
-    // Kelola Akun Staff (Khusus Owner, dicek di StaffAccountController)
-    Route::prefix('staff')->name('staff.')->group(function () {
-        Route::get('/', [StaffAccountController::class, 'index'])->name('index');
-        Route::post('/', [StaffAccountController::class, 'store'])->name('store');
-        Route::put('/{user}', [StaffAccountController::class, 'update'])
-            ->whereNumber('user')
-            ->name('update');
-        Route::delete('/{user}', [StaffAccountController::class, 'destroy'])
-            ->whereNumber('user')
-            ->name('destroy');
+    // Rute Khusus Admin / Owner (Kelola Staff, Kategori & Laporan)
+    Route::middleware('role:admin,owner')->group(function () {
+        Route::prefix('staff')->name('staff.')->group(function () {
+            Route::get('/', [StaffAccountController::class, 'index'])->name('index');
+            Route::post('/', [StaffAccountController::class, 'store'])->name('store');
+            Route::put('/{user}', [StaffAccountController::class, 'update'])
+                ->whereNumber('user')
+                ->name('update');
+            Route::delete('/{user}', [StaffAccountController::class, 'destroy'])
+                ->whereNumber('user')
+                ->name('destroy');
+        });
+
+        Route::resource('categories', CategoryController::class);
+
+        Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+        Route::get('reports/print', [ReportController::class, 'print'])->name('reports.print');
     });
-
-    // Manajemen Kategori Busana
-    Route::resource('categories', CategoryController::class);
-
-    // Laporan Butik (Analisis & Cetak)
-    Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
-    Route::get('reports/print', [ReportController::class, 'print'])->name('reports.print');
 
 });
 
