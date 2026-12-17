@@ -15,7 +15,11 @@
 
     @php
         $currentUser = auth()->user();
-        $isOwner = auth()->check() && (strtolower((string) ($currentUser->role ?? '')) === 'owner');
+        $role = strtolower(trim((string) ($currentUser->role ?? '')));
+        $isAuthenticated = auth()->check();
+        $isOwner = $isAuthenticated && ($role === 'owner' || (method_exists($currentUser, 'isOwner') && $currentUser->isOwner()));
+        $isStaff = $isAuthenticated && ($role === 'staff' || (method_exists($currentUser, 'isStaff') && $currentUser->isStaff()));
+
         $staffUrl = \Illuminate\Support\Facades\Route::has('panel.staff.index')
             ? route('panel.staff.index')
             : url('/panel/staff');
@@ -68,15 +72,15 @@
                     </a>
                 </div>
 
-                <!-- MANAJEMEN BUSANA -->
+                <!-- MANAJEMEN PRODUK -->
                 <div class="space-y-1">
                     <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-[#F3D5A5]/60">
-                        Manajemen Busana
+                        Manajemen Produk
                     </div>
                     <a href="{{ \Illuminate\Support\Facades\Route::has('panel.products.index') ? route('panel.products.index') : url('/panel/products') }}"
                        class="flex items-center gap-3 px-4 py-2.5 rounded-xl font-semibold transition {{ request()->routeIs('panel.products.index', 'panel.products.create', 'panel.products.edit', 'panel.products.show') ? 'bg-white/15 text-white shadow-sm' : 'text-[#F3D5A5]/85 hover:bg-white/10 hover:text-white' }}">
-                        <span>👗</span>
-                        <span>Katalog Busana</span>
+                        <span>🛍️</span>
+                        <span>Katalog Produk</span>
                     </a>
                     <a href="{{ \Illuminate\Support\Facades\Route::has('panel.products.availability') ? route('panel.products.availability') : url('/panel/products/availability') }}"
                        class="flex items-center gap-3 px-4 py-2.5 rounded-xl font-semibold transition {{ request()->routeIs('panel.products.availability*') ? 'bg-white/15 text-white shadow-sm' : 'text-[#F3D5A5]/85 hover:bg-white/10 hover:text-white' }}">
@@ -86,7 +90,7 @@
                     <a href="{{ \Illuminate\Support\Facades\Route::has('panel.categories.index') ? route('panel.categories.index') : url('/panel/categories') }}"
                        class="flex items-center gap-3 px-4 py-2.5 rounded-xl font-semibold transition {{ request()->routeIs('panel.categories.*') ? 'bg-white/15 text-white shadow-sm' : 'text-[#F3D5A5]/85 hover:bg-white/10 hover:text-white' }}">
                         <span>🏷️</span>
-                        <span>Kategori Busana</span>
+                        <span>Kategori Produk</span>
                     </a>
                 </div>
 
@@ -112,17 +116,19 @@
                     </a>
                 </div>
 
-                <!-- KEUANGAN & ANALISIS -->
-                <div class="space-y-1">
-                    <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-[#F3D5A5]/60">
-                        Keuangan & Analisis
+                <!-- KEUANGAN & ANALISIS (Disembunyikan untuk Staff) -->
+                @unless($isStaff)
+                    <div class="space-y-1">
+                        <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-[#F3D5A5]/60">
+                            Keuangan & Analisis
+                        </div>
+                        <a href="{{ \Illuminate\Support\Facades\Route::has('panel.reports.index') ? route('panel.reports.index') : url('/panel/reports') }}"
+                           class="flex items-center gap-3 px-4 py-2.5 rounded-xl font-semibold transition {{ request()->routeIs('panel.reports.*') ? 'bg-white/15 text-white shadow-sm' : 'text-[#F3D5A5]/85 hover:bg-white/10 hover:text-white' }}">
+                            <span>📈</span>
+                            <span>Laporan Butik</span>
+                        </a>
                     </div>
-                    <a href="{{ \Illuminate\Support\Facades\Route::has('panel.reports.index') ? route('panel.reports.index') : url('/panel/reports') }}"
-                       class="flex items-center gap-3 px-4 py-2.5 rounded-xl font-semibold transition {{ request()->routeIs('panel.reports.*') ? 'bg-white/15 text-white shadow-sm' : 'text-[#F3D5A5]/85 hover:bg-white/10 hover:text-white' }}">
-                        <span>📈</span>
-                        <span>Laporan Butik</span>
-                    </a>
-                </div>
+                @endunless
 
                 <!-- PENGATURAN & PUBLIK -->
                 <div class="space-y-1">
@@ -166,7 +172,9 @@
                         </a>
                     @endif
 
-                    <a href="{{ route('catalog.index') }}" target="_blank" rel="noopener noreferrer"
+                    <a href="{{ \Illuminate\Support\Facades\Route::has('catalog.index') ? route('catalog.index') : url('/') }}"
+                       target="_blank"
+                       rel="noopener noreferrer"
                        class="flex items-center gap-3 px-4 py-2.5 rounded-xl font-semibold transition text-[#F3D5A5]/85 hover:bg-white/10 hover:text-white">
                         <span>🌐</span>
                         <span>Lihat Katalog Publik ↗</span>
@@ -178,7 +186,7 @@
             <!-- Footer Sidebar / Logout -->
             @auth
                 <div class="p-4 border-t border-white/10">
-                    <form action="{{ route('logout') }}" method="POST">
+                    <form action="{{ \Illuminate\Support\Facades\Route::has('logout') ? route('logout') : url('/logout') }}" method="POST">
                         @csrf
                         <button type="submit"
                                 class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition cursor-pointer">
@@ -210,7 +218,7 @@
                             @yield('page_title', 'Dashboard Ringkas Butik')
                         </h2>
                         <p class="text-[11px] text-stone-500 truncate">
-                            Sistem Informasi Manajemen & Katalog Busana Butik Lolita Ende
+                            Sistem Informasi Manajemen & Katalog Produk Butik Lolita Ende
                         </p>
                     </div>
                 </div>

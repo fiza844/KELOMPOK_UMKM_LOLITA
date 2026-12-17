@@ -7,12 +7,11 @@ use App\Http\Controllers\Admin\RentalController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\StaffAccountController;
+use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CatalogController;
 use App\Models\Category;
 use App\Models\Product;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -39,101 +38,28 @@ Route::get('/etalase-publik', function () {
 // =========================================================================
 // 2. RUTE AUTENTIKASI MANDIRI (Login, CAPTCHA, Forgot Password, & Logout)
 // =========================================================================
-Route::get('/login', function () {
-    if (session('lockout_time') && session('lockout_time') <= time()) {
-        session()->forget(['lockout_time', 'captcha_attempts']);
-    }
-
-    if (session('lockout_time') && session('lockout_time') > time()) {
-        return view('auth.login');
-    }
-
-    $captchaText = strtoupper(substr(md5(mt_rand()), 0, 6));
-    session(['captcha_string' => $captchaText]);
-
-    return view('auth.login', compact('captchaText'));
-})->name('login');
-
-Route::post('/login', function (Request $request) {
-    if (session('lockout_time') && session('lockout_time') <= time()) {
-        session()->forget(['lockout_time', 'captcha_attempts']);
-    }
-
-    if (session('lockout_time') && session('lockout_time') > time()) {
-        return back()->withInput($request->only('email'));
-    }
-
-    $request->validate([
-        'email' => 'required|email',
-        'password' => 'required',
-        'captcha' => 'required|string',
-    ]);
-
-    $sessionCaptcha = session('captcha_string');
-    if (! $sessionCaptcha || strcasecmp(trim($request->captcha), $sessionCaptcha) !== 0) {
-        $attempts = session('captcha_attempts', 0) + 1;
-
-        if ($attempts >= 3) {
-            session([
-                'lockout_time' => time() + 900,
-                'captcha_attempts' => 0,
-            ]);
-            session()->forget('captcha_string');
-
-            return back()->withInput($request->only('email'));
-        }
-
-        $captchaText = strtoupper(substr(md5(mt_rand()), 0, 6));
-        session([
-            'captcha_attempts' => $attempts,
-            'captcha_string' => $captchaText,
-        ]);
-
-        return back()->withErrors([
-            'captcha' => "Kode CAPTCHA salah! Percobaan gagal: {$attempts} dari 3.",
-        ])->withInput($request->only('email'));
-    }
-
-    $credentials = $request->only('email', 'password');
-
-    if (Auth::attempt($credentials)) {
-        $request->session()->regenerate();
-        session()->forget(['captcha_attempts', 'lockout_time', 'captcha_string']);
-
-        return redirect()->intended(route('panel.dashboard'));
-    }
-
-    session(['captcha_string' => strtoupper(substr(md5(mt_rand()), 0, 6))]);
-
-    return back()->withErrors([
-        'email' => 'Email atau kata sandi yang Anda masukkan salah.',
-    ])->withInput($request->only('email'));
-})->name('login.submit');
+Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
+Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
 
 Route::get('/forgot-password', function () {
     return view('auth.forgot-password');
 })->name('password.request');
 
-Route::post('/logout', function (Request $request) {
-    Auth::logout();
-    $request->session()->invalidate();
-    $request->session()->regenerateToken();
-
-    return redirect('/');
-})->name('logout');
+Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 
 // =========================================================================
-// 3. PANEL MANAJEMEN OWNER/ADMIN & STAFF (Dilindungi Middleware 'auth' & 'role')
+// 3. PANEL MANAJEMEN OWNER & STAFF (Dilindungi Middleware 'auth' & 'role')
 // =========================================================================
-Route::middleware(['auth', 'role:admin,owner,staff'])->prefix('panel')->name('panel.')->group(function () {
+Route::middleware(['auth', 'role:owner,staff'])->prefix('panel')->name('panel.')->group(function () {
 
     // Dashboard Tunggal (Controller memilih view sesuai role)
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-    // Manajemen Produk / Kelola Katalog
+    // Manajemen Produk & Kategori / Kelola Katalog
     Route::resource('products', ProductController::class);
     Route::get('products-availability', [ProductController::class, 'availability'])->name('products.availability');
+    Route::resource('categories', CategoryController::class);
 
     // Manajemen Penyewaan, Pengembalian & Riwayat
     Route::get('rentals', [RentalController::class, 'index'])->name('rentals.index');
@@ -149,8 +75,8 @@ Route::middleware(['auth', 'role:admin,owner,staff'])->prefix('panel')->name('pa
     Route::get('settings/account', [SettingController::class, 'account'])->name('settings.account');
     Route::put('settings/account', [SettingController::class, 'updateAccount'])->name('settings.account.update');
 
-    // Rute Khusus Admin / Owner (Kelola Staff, Kategori & Laporan)
-    Route::middleware('role:admin,owner')->group(function () {
+    // Rute Khusus Owner (Kelola Staff & Laporan)
+    Route::middleware('role:owner')->group(function () {
         Route::prefix('staff')->name('staff.')->group(function () {
             Route::get('/', [StaffAccountController::class, 'index'])->name('index');
             Route::post('/', [StaffAccountController::class, 'store'])->name('store');
@@ -161,8 +87,6 @@ Route::middleware(['auth', 'role:admin,owner,staff'])->prefix('panel')->name('pa
                 ->whereNumber('user')
                 ->name('destroy');
         });
-
-        Route::resource('categories', CategoryController::class);
 
         Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
         Route::get('reports/print', [ReportController::class, 'print'])->name('reports.print');

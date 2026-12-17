@@ -14,7 +14,7 @@ class DashboardController extends Controller
 {
     public function index(Request $request)
     {
-        $role = $request->user()?->role ?? 'staff';
+        $role = strtolower(trim((string) ($request->user()?->role ?? 'staff')));
 
         $totalKoleksi = Product::count();
         $busanaTersedia = Product::where('status_ketersediaan', 'Tersedia')->count();
@@ -44,7 +44,7 @@ class DashboardController extends Controller
             'ringkasanKategori'
         );
 
-        if ($role === 'admin') {
+        if ($role === 'owner') {
             return view('admin.dashboard', $data);
         }
 
