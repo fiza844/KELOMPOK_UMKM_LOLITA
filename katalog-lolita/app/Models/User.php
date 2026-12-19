@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -15,7 +16,7 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
-        'role', // Pastikan kolom role ada
+        'role',
     ];
 
     protected $hidden = [
@@ -31,12 +32,27 @@ class User extends Authenticatable
         ];
     }
 
+    public function cartOrders(): HasMany
+    {
+        return $this->hasMany(CartOrder::class, 'user_id');
+    }
+
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class, 'user_id');
+    }
+
+    public function rentals(): HasMany
+    {
+        return $this->hasMany(Rental::class, 'user_id');
+    }
+
     /**
      * Cek apakah user adalah Owner.
      */
     public function isOwner(): bool
     {
-        return $this->role === 'owner';
+        return strtolower((string) $this->role) === 'owner';
     }
 
     /**
@@ -44,6 +60,6 @@ class User extends Authenticatable
      */
     public function isStaff(): bool
     {
-        return in_array($this->role, ['staff', 'pegawai']);
+        return in_array(strtolower((string) $this->role), ['staff', 'pegawai'], true);
     }
 }

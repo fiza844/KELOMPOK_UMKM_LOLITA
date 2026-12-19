@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Rental extends Model
 {
@@ -12,6 +13,7 @@ class Rental extends Model
     protected $fillable = [
         'kode_sewa',
         'product_id',
+        'user_id',
         'nama_pelanggan',
         'no_hp',
         'tanggal_sewa',
@@ -19,8 +21,20 @@ class Rental extends Model
         'status_sewa',
     ];
 
-    public function product()
+    protected $casts = [
+        'product_id' => 'integer',
+        'user_id' => 'integer',
+        'tanggal_sewa' => 'date',
+        'tanggal_kembali' => 'date',
+    ];
+
+    public function product(): BelongsTo
     {
-        return $this->belongsTo(Product::class);
+        return $this->belongsTo(Product::class, 'product_id');
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
     }
 }
