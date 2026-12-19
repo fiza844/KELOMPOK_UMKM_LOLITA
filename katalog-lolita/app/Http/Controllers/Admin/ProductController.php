@@ -6,12 +6,24 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
 {
+    private const NUMERIC_FIELDS = [
+        'tarif_sewa',
+        'harga_eceran',
+        'harga_grosir',
+        'min_grosir',
+    ];
+
+    private const LEGACY_SHIRT_FIELDS = [
+        'harga_retail_kemeja',
+        'harga_grosir_kemeja',
+    ];
+
     private function isOwner(): bool
     {
         $user = auth()->user();
@@ -23,19 +35,65 @@ class ProductController extends Controller
             || (method_exists($user, 'isOwner') && $user->isOwner());
     }
 
-    private function storeProductPhoto($file): string
+    private function isTarifSewaCategory($categoryId): bool
     {
-        $destinationPath = public_path('storage/products');
-        if (! File::exists($destinationPath)) {
-            File::makeDirectory($destinationPath, 0755, true, true);
+        if (! $categoryId) {
+            return false;
         }
 
+        $category = Category::find($categoryId);
+        if (! $category) {
+            return false;
+        }
+
+        $nama = strtolower((string) ($category->nama_kategori ?? ''));
+
+        return str_contains($nama, 'sewa gaun pengantin') || str_contains($nama, 'jas pengantin');
+    }
+
+    private function normalizeNumericOrDash(mixed $value): ?int
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $trimmed = trim((string) $value);
+        if ($trimmed === '' || $trimmed === '-') {
+            return null;
+        }
+
+        $digitsOnly = preg_replace('/[^0-9]/', '', $trimmed);
+        if ($digitsOnly === null || $digitsOnly === '') {
+            return null;
+        }
+
+        return (int) $digitsOnly;
+    }
+
+    private function normalizeRequestInputs(Request $request): void
+    {
+        $merged = [];
+
+        foreach (array_merge(self::NUMERIC_FIELDS, self::LEGACY_SHIRT_FIELDS) as $field) {
+            if ($request->has($field)) {
+                $merged[$field] = $this->normalizeNumericOrDash($request->input($field));
+            }
+        }
+
+        if (! empty($merged)) {
+            $request->merge($merged);
+        }
+    }
+
+    private function storeProductPhoto($file): string
+    {
         $baseName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
         $safeSlug = Str::slug($baseName) ?: 'busana';
         $extension = strtolower($file->getClientOriginalExtension() ?: 'jpg');
         $filename = time() . '_' . Str::random(6) . '_' . $safeSlug . '.' . $extension;
 
-        $file->move($destinationPath, $filename);
+        // Simpan ke storage/app/public/products (akses publik via /storage/products/...)
+        Storage::disk('public')->putFileAs('products', $file, $filename);
 
         return 'products/' . $filename;
     }
@@ -46,20 +104,102 @@ class ProductController extends Controller
             return;
         }
 
-        $cleanPath = ltrim($photoPath, '/');
+        $normalized = str_replace('\\', '/', trim($photoPath));
+        $cleanPath = ltrim($normalized, '/');
         $cleanPath = preg_replace('#^(storage/|public/)#', '', $cleanPath);
 
-        if (str_contains($cleanPath, 'AppData\\Local\\Temp') || preg_match('/^[a-zA-Z]:\\\\/', $cleanPath)) {
+        if (
+            str_contains(strtolower($cleanPath), 'appdata/local/temp')
+            || str_contains(strtolower($cleanPath), '/temp/')
+            || preg_match('/^[a-zA-Z]:\//', $cleanPath)
+        ) {
             return;
         }
 
-        $fullPath = public_path('storage/' . $cleanPath);
-        if (File::exists($fullPath)) {
-            File::delete($fullPath);
+        if (Storage::disk('public')->exists($cleanPath)) {
+            Storage::disk('public')->delete($cleanPath);
         }
     }
 
-    // 1. Menampilkan halaman daftar produk khusus panel admin
+    private function prepareProductPayload(Request $request, array $validated, bool $isOwner): array
+    {
+        $allPriceAndGrosirFields = array_merge(self::NUMERIC_FIELDS, self::LEGACY_SHIRT_FIELDS);
+
+        if (! $isOwner) {
+            foreach ($allPriceAndGrosirFields as $field) {
+                $rawVal = $request->input($field);
+                if ($rawVal !== null && trim((string) $rawVal) !== '' && trim((string) $rawVal) !== '-') {
+                    abort(403, 'Staff tidak memiliki izin menetapkan atau mengubah harga busana.');
+                }
+            }
+        }
+
+        // Fallback jika form masih mengirim field lama kemeja
+        if (($validated['harga_grosir'] ?? null) === null && ($validated['harga_grosir_kemeja'] ?? null) !== null) {
+            $validated['harga_grosir'] = $validated['harga_grosir_kemeja'];
+        }
+
+        if (($validated['harga_eceran'] ?? null) === null && ($validated['harga_retail_kemeja'] ?? null) !== null) {
+            $validated['harga_eceran'] = $validated['harga_retail_kemeja'];
+        }
+
+        // Tarif sewa hanya berlaku untuk kategori sewa gaun pengantin & jas pengantin
+        if (! $this->isTarifSewaCategory($validated['category_id'] ?? null)) {
+            $validated['tarif_sewa'] = null;
+        }
+
+        if (! $isOwner) {
+            foreach (self::NUMERIC_FIELDS as $column) {
+                $validated[$column] = null;
+            }
+        }
+
+        unset($validated['harga_retail_kemeja'], $validated['harga_grosir_kemeja']);
+
+        return $validated;
+    }
+
+    private function validationRules(?int $ignoreId = null, bool $isOwner = true, $categoryId = null): array
+    {
+        $kodeRule = Rule::unique('products', 'kode_produk');
+        if ($ignoreId !== null) {
+            $kodeRule = $kodeRule->ignore($ignoreId);
+        }
+
+        $tarifSewaRule = ($isOwner && $this->isTarifSewaCategory($categoryId))
+            ? ['nullable', 'integer', 'min:0']
+            : ['nullable', 'integer', 'min:0'];
+
+        return [
+            'kode_produk' => ['required', 'string', 'max:100', $kodeRule],
+            'category_id' => ['required', 'exists:categories,id'],
+            'nama_busana' => ['required', 'string', 'max:255'],
+            'tarif_sewa' => $tarifSewaRule,
+            'harga_eceran' => ['nullable', 'integer', 'min:0'],
+            'harga_grosir' => ['nullable', 'integer', 'min:0'],
+            'min_grosir' => ['nullable', 'integer', 'min:0'],
+            'harga_retail_kemeja' => ['nullable', 'integer', 'min:0'],
+            'harga_grosir_kemeja' => ['nullable', 'integer', 'min:0'],
+            'status_ketersediaan' => ['required', Rule::in(['Tersedia', 'Disewa', 'Habis'])],
+            'foto' => [$ignoreId === null ? 'required' : 'nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
+            'deskripsi' => ['nullable', 'string'],
+        ];
+    }
+
+    private function validationMessages(): array
+    {
+        return [
+            'required' => 'Lengkapi formnya: :attribute wajib diisi.',
+            'integer' => 'Lengkapi formnya: :attribute harus berupa angka atau tanda "-".',
+            'min' => 'Lengkapi formnya: :attribute minimal :min.',
+            'image' => 'Lengkapi formnya: :attribute harus berupa file gambar.',
+            'mimes' => 'Lengkapi formnya: format :attribute harus jpeg, png, jpg, atau webp.',
+            'max' => 'Lengkapi formnya: ukuran atau panjang :attribute melebihi batas.',
+            'unique' => ':attribute sudah terdaftar.',
+            'exists' => 'Lengkapi formnya: :attribute tidak valid.',
+        ];
+    }
+
     public function index()
     {
         $products = Product::with('category')->latest()->get();
@@ -68,7 +208,6 @@ class ProductController extends Controller
         return view('admin.products.index', compact('products', 'categories'));
     }
 
-    // 2. Menampilkan halaman status ketersediaan busana
     public function availability(Request $request)
     {
         $statusFilter = $request->get('status');
@@ -90,12 +229,13 @@ class ProductController extends Controller
         return view('admin.products.availability', compact('products', 'counts', 'statusFilter'));
     }
 
-    // 2b. Memperbarui status ketersediaan dari halaman availability
     public function updateAvailability(Request $request, Product $product)
     {
+        $this->normalizeRequestInputs($request);
+
         $validated = $request->validate([
             'status_ketersediaan' => ['required', Rule::in(['Tersedia', 'Disewa', 'Habis'])],
-        ]);
+        ], $this->validationMessages());
 
         $product->update([
             'status_ketersediaan' => $validated['status_ketersediaan'],
@@ -104,7 +244,6 @@ class ProductController extends Controller
         return back()->with('success', "Status ketersediaan \"{$product->nama_busana}\" diperbarui menjadi {$validated['status_ketersediaan']}.");
     }
 
-    // 3. Menampilkan form tambah produk (jika diakses via halaman terpisah)
     public function create()
     {
         $categories = Category::orderBy('nama_kategori')->get();
@@ -112,58 +251,28 @@ class ProductController extends Controller
         return view('admin.products.create', compact('categories'));
     }
 
-    // 4. Menyimpan produk baru ke database (Proteksi harga untuk non-Owner)
     public function store(Request $request)
     {
+        $this->normalizeRequestInputs($request);
+
         $isOwner = $this->isOwner();
-        $priceFields = [
-            'harga_sewa',
-            'harga_retail',
-            'harga_grosir',
-            'harga_retail_kemeja',
-            'harga_grosir_kemeja',
-        ];
-
-        if (! $isOwner) {
-            foreach ($priceFields as $field) {
-                if ($request->filled($field)) {
-                    abort(403, 'Staff tidak memiliki izin menetapkan atau mengubah harga busana.');
-                }
-            }
-        }
-
-        $validated = $request->validate([
-            'kode_produk' => ['required', 'string', 'max:100', 'unique:products,kode_produk'],
-            'category_id' => ['required', 'exists:categories,id'],
-            'nama_busana' => ['required', 'string', 'max:255'],
-            'harga_sewa' => ['nullable', 'string', 'max:100'],
-            'harga_retail' => ['nullable', 'string', 'max:100'],
-            'harga_grosir' => ['nullable', 'string', 'max:100'],
-            'harga_retail_kemeja' => ['nullable', 'string', 'max:100'],
-            'harga_grosir_kemeja' => ['nullable', 'string', 'max:100'],
-            'status_ketersediaan' => ['required', Rule::in(['Tersedia', 'Disewa', 'Habis'])],
-            'foto' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
-            'deskripsi' => ['nullable', 'string'],
-        ]);
-
-        if (! $isOwner) {
-            foreach ($priceFields as $field) {
-                $validated[$field] = null;
-            }
-        }
+        $validated = $request->validate(
+            $this->validationRules(null, $isOwner, $request->input('category_id')),
+            $this->validationMessages()
+        );
+        $payload = $this->prepareProductPayload($request, $validated, $isOwner);
 
         if ($request->hasFile('foto')) {
-            $validated['foto'] = $this->storeProductPhoto($request->file('foto'));
+            $payload['foto'] = $this->storeProductPhoto($request->file('foto'));
         }
 
-        Product::create($validated);
+        Product::create($payload);
 
         return redirect()
             ->route('panel.products.index')
             ->with('success', 'Koleksi busana baru berhasil ditambahkan!');
     }
 
-    // 5. Menampilkan form edit produk
     public function edit(Product $product)
     {
         $categories = Category::orderBy('nama_kategori')->get();
@@ -171,59 +280,31 @@ class ProductController extends Controller
         return view('admin.products.edit', compact('product', 'categories'));
     }
 
-    // 6. Menyimpan perubahan data produk / Update
     public function update(Request $request, Product $product)
     {
+        $this->normalizeRequestInputs($request);
+
         $isOwner = $this->isOwner();
-        $priceFields = [
-            'harga_sewa',
-            'harga_retail',
-            'harga_grosir',
-            'harga_retail_kemeja',
-            'harga_grosir_kemeja',
-        ];
-
-        if (! $isOwner) {
-            foreach ($priceFields as $field) {
-                if ($request->filled($field)) {
-                    abort(403, 'Staff tidak memiliki izin menetapkan atau mengubah harga busana.');
-                }
-            }
-        }
-
-        $validated = $request->validate([
-            'kode_produk' => ['required', 'string', 'max:100', Rule::unique('products', 'kode_produk')->ignore($product->id)],
-            'category_id' => ['required', 'exists:categories,id'],
-            'nama_busana' => ['required', 'string', 'max:255'],
-            'harga_sewa' => ['nullable', 'string', 'max:100'],
-            'harga_retail' => ['nullable', 'string', 'max:100'],
-            'harga_grosir' => ['nullable', 'string', 'max:100'],
-            'harga_retail_kemeja' => ['nullable', 'string', 'max:100'],
-            'harga_grosir_kemeja' => ['nullable', 'string', 'max:100'],
-            'status_ketersediaan' => ['required', Rule::in(['Tersedia', 'Disewa', 'Habis'])],
-            'foto' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
-            'deskripsi' => ['nullable', 'string'],
-        ]);
-
-        if (! $isOwner) {
-            foreach ($priceFields as $field) {
-                unset($validated[$field]);
-            }
-        }
+        $validated = $request->validate(
+            $this->validationRules($product->id, $isOwner, $request->input('category_id')),
+            $this->validationMessages()
+        );
+        $payload = $this->prepareProductPayload($request, $validated, $isOwner);
 
         if ($request->hasFile('foto')) {
             $this->deleteProductPhoto($product->foto);
-            $validated['foto'] = $this->storeProductPhoto($request->file('foto'));
+            $payload['foto'] = $this->storeProductPhoto($request->file('foto'));
+        } else {
+            unset($payload['foto']);
         }
 
-        $product->update($validated);
+        $product->update($payload);
 
         return redirect()
             ->route('panel.products.index')
             ->with('success', 'Koleksi busana berhasil diperbarui!');
     }
 
-    // 7. Menghapus produk dari database
     public function destroy(Product $product)
     {
         $this->deleteProductPhoto($product->foto);

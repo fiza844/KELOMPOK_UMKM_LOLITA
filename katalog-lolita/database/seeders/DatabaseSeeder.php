@@ -64,5 +64,10 @@ class DatabaseSeeder extends Seeder
                 ['nama_kategori' => $nama]
             );
         }
+
+        // 4. Koleksi Busana Butik Lolita Ende
+        $this->call([
+            ProductSeeder::class,
+        ]);
     }
 }
